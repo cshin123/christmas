@@ -8,4 +8,6 @@ Add a name to the end of the link to put it on the present, for example `https:/
 
 - 3D: [three.js](https://threejs.org) (MIT)
 - Narrator: [Pocket TTS](https://github.com/kyutai-labs/pocket-tts) by Kyutai (CC BY 4.0)
+- Opening film and village models: made in [Blender](https://www.blender.org)
+- Moon map: [NASA Scientific Visualization Studio, CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/) (public domain)
 - Music: arrangements of public domain carols
