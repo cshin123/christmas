@@ -2,7 +2,7 @@
 // at: seconds before midnight, len: how long the words stay up. {year} becomes the new year.
 // who: santa, mrs or host. clip: the voice for the line. To use your own recording, put it in art/voice/ and change the name here.
 // year: the only year the recording is right for. In other years the words are only shown.
-// The voices were made with Kokoro, a free voice maker (Apache 2.0). If you change the words, the recording has to be made again.
+// The voices were made with Kokoro (Apache 2.0) and, for Mrs. Claus, Pocket TTS by Kyutai (CC BY 4.0). If you change the words, the recording has to be made again.
 'use strict';
 // The music, art/band.mp3, starts LEAD seconds before midnight. The rest are places in it, in beats after midnight.
 const BAND = { LEAD: 78, BEAT: .4, SWING: 8, AULD: 72, SHOUT: 136, LAST: 152 };
