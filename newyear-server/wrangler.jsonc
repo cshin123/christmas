@@ -1,0 +1,11 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "newyear-village",
+  "main": "src/index.js",
+  "compatibility_date": "2026-06-01",
+  // Pages that may connect. Add another address here if the village moves.
+  "vars": { "ALLOWED_ORIGINS": "https://cshin123.github.io" },
+  "durable_objects": { "bindings": [{ "name": "VILLAGE", "class_name": "Village" }] },
+  // SQLite-backed objects are the kind the free plan allows.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Village"] }]
+}

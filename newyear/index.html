@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<!-- 3D: three.js (MIT). Village and characters from the Christmas page. -->
+<html lang="en"><head><meta charset="utf-8">
+<title>New Year's village</title>
+<meta name="claude:search" content="A live 3D snowy village at night for a New Year's party. Each person picks an elf and a name, walks around a glowing tree, skates on the pond, waves, dances and sets off fireworks that everyone in the same village sees. A small multiplayer world, like a tiny online game, in deep blue with warm gold light.">
+<meta name="description" content="Pick an elf and walk around the village together.">
+<meta property="og:title" content="Come and join me in the New Year's village"><meta property="og:description" content="Pick an elf, then walk, wave and set off fireworks together."><meta property="og:image" content="https://cshin123.github.io/christmas/preview.jpg">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a1640"><meta name="robots" content="noindex">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Berkshire+Swash&family=Nunito:wght@700;800&display=swap">
+<style>
+:root{color-scheme:dark;--night:#0a1640;--snow:#fff6f1;--gold:#ffc94d;--ink:#2a1206;--red:#d3203a;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--night);color:var(--snow);font:700 16px/1.4 Nunito,system-ui,sans-serif;overscroll-behavior:none}
+body{position:fixed;inset:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+h1,h2{font:400 44px/1.02 "Berkshire Swash",Georgia,serif;margin:0;text-wrap:balance}p{margin:0}
+button,input{font:800 16px/1.2 Nunito,system-ui,sans-serif;color:inherit}
+button{min-height:46px;border:0;border-radius:99px;padding:10px 18px;background:#0a1640cc;color:var(--snow);cursor:pointer;touch-action:manipulation}
+button:active{transform:scale(.95)}:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+[hidden]{display:none!important}
+svg{display:block;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#view{position:absolute;inset:0;width:100%;height:100%;touch-action:none;outline:none}
+#names{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#names b{position:absolute;left:0;top:0;padding:2px 10px;border-radius:99px;background:#0a1640b8;font-size:14px;white-space:nowrap;will-change:transform}
+#names b.me{background:#ffc94de6;color:var(--ink)}
+#names b.away{opacity:.5}
+/* joining */
+#join{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;align-items:center;text-align:center;padding:calc(26px + var(--t)) 18px calc(20px + var(--b));background:linear-gradient(#0a1640d9,#0a164000 30%,#0a164000 58%,#0a1640e6 80%);pointer-events:none}
+#join>*{pointer-events:auto}#join h1{font-size:clamp(38px,10vw,60px);text-shadow:0 3px 18px #040920}
+#join .sub{margin-top:8px;text-shadow:0 1px 8px #040920}
+#form{width:min(100%,380px);display:grid;gap:12px}
+#pick{display:flex;align-items:center;justify-content:center;gap:14px}#pick button{width:52px;height:52px;padding:0;display:grid;place-items:center;font-size:24px}
+#pick span{min-width:9em}
+#name{width:100%;min-height:54px;border-radius:99px;border:2px solid #fff6f1;background:#0a1640;padding:10px 22px;text-align:center;font-size:19px;-webkit-user-select:text;user-select:text}
+#name::placeholder{color:#b9c6ee}
+#go{background:var(--gold);color:var(--ink);font-size:20px;min-height:58px}#go:disabled{opacity:.65}
+/* playing */
+#top{position:absolute;inset:calc(12px + var(--t)) 12px auto;display:flex;gap:8px;align-items:flex-start;pointer-events:none}#top>*{pointer-events:auto}
+#who{display:flex;align-items:center;gap:9px;margin-right:auto}#who i{width:11px;height:11px;border-radius:50%;background:#9aa7d4}#who.live i{background:#5fe08f}#who.wait i{background:var(--gold)}
+#invite{background:var(--gold);color:var(--ink)}#sound{width:46px;padding:0;display:grid;place-items:center}
+#list{position:absolute;left:12px;top:calc(66px + var(--t));min-width:190px;max-width:260px;max-height:50vh;overflow:auto;margin:0;padding:12px 18px;list-style:none;border-radius:20px;background:#0a1640f2}#list li{padding:4px 0;overflow-wrap:anywhere}
+#toast{position:absolute;left:50%;top:calc(72px + var(--t));transform:translateX(-50%);max-width:calc(100% - 32px);padding:9px 18px;border-radius:22px;background:var(--snow);color:#1a2350;text-align:center;opacity:0;transition:opacity .3s;pointer-events:none}#toast.on{opacity:1}
+#stick{position:absolute;left:22px;bottom:calc(30px + var(--b));width:124px;height:124px;border-radius:50%;background:#0a164066;border:2px solid #fff6f166;pointer-events:none}
+#knob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:var(--snow);box-shadow:0 3px 12px #04092088}
+#acts{position:absolute;right:14px;bottom:calc(24px + var(--b));display:grid;grid-template-columns:repeat(2,70px);gap:10px}
+#acts button{width:70px;height:70px;border-radius:24px;padding:7px 0 0;display:grid;justify-items:center;align-content:center;gap:2px;font-size:13px}#acts svg{width:28px;height:28px}
+#acts [data-e=firework]{background:var(--red)}
+.card{position:absolute;inset:0;display:grid;place-items:center;padding:18px;background:#040920a6}.card>div{width:min(100%,400px);padding:26px 22px;border-radius:28px;background:var(--snow);color:#1a2350;display:grid;gap:14px;text-align:center}.card h2{font-size:32px;color:#a3152c}
+.card input{width:100%;min-height:50px;border:2px solid #b9c6ee;border-radius:14px;background:#fff;padding:8px 12px;font-size:16px;-webkit-user-select:text;user-select:text}
+.card button{background:#1b2f6b}.card .main{background:var(--red);min-height:54px;font-size:18px}
+@media(max-height:480px){#join h1{font-size:32px}#join{padding-top:12px}#acts{grid-template-columns:repeat(4,70px)}#stick{bottom:16px}#pick button{height:46px;min-height:0}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<canvas id="view" tabindex="0" role="application" aria-label="The village. Use the arrow keys to walk, and keys 1 to 4 to wave, dance, send a heart or launch a firework."></canvas>
+<div id="names" aria-hidden="true"></div>
+<div id="hud" hidden>
+ <div id="top"><button id="who" aria-expanded="false"><i></i><span id="count">Connecting</span></button><button id="invite">Invite</button><button id="sound" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path class="s1" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/><path class="s0" d="M16 9.500l5 5M21 9.500l-5 5" hidden/></svg></button></div>
+ <ul id="list" hidden></ul>
+ <div id="stick" aria-hidden="true"><div id="knob"></div></div>
+ <div id="acts">
+  <button data-e="wave"><svg viewBox="0 0 24 24"><path d="M8 12V5.500a1.600 1.600 0 0 1 3.200 0V11m0-1V4.200a1.600 1.600 0 0 1 3.200 0V11m0-4.500a1.600 1.600 0 0 1 3.200 0V14c0 4-2.300 6.500-5.800 6.500-3 0-4.300-1.400-5.600-3.800L4.300 13.300c-.9-1.700 1.300-2.900 2.400-1.500L8 13.500"/></svg>Wave</button>
+  <button data-e="dance"><svg viewBox="0 0 24 24"><path d="M9 18V5.500l10-2V16"/><ellipse cx="6.500" cy="18" rx="2.600" ry="2.200" fill="currentColor"/><ellipse cx="16.500" cy="16" rx="2.600" ry="2.200" fill="currentColor"/></svg>Dance</button>
+  <button data-e="heart"><svg viewBox="0 0 24 24"><path d="M12 20C4 14.500 3 11 3 8.700A4.700 4.700 0 0 1 12 6.800a4.700 4.700 0 0 1 9 1.900C21 11 20 14.500 12 20z" fill="#ff5f7e" stroke="none"/></svg>Heart</button>
+  <button data-e="firework"><svg viewBox="0 0 24 24"><path d="M12 8.500V3M12 21v-5.500M8.500 12H3M21 12h-5.500M9.500 9.500 5.700 5.700M18.300 18.300l-3.800-3.800M14.500 9.500l3.800-3.800M5.700 18.300l3.800-3.800"/></svg>Firework</button>
+ </div>
+</div>
+<div id="toast" role="status"></div>
+<div id="join"><div><h1>New Year's village</h1><p class="sub" id="sub">Pick your elf and come in</p></div>
+ <form id="form"><div id="pick"><button type="button" id="prev" aria-label="Previous elf">&#8249;</button><span id="which" aria-live="polite">Loading elves</span><button type="button" id="next" aria-label="Next elf">&#8250;</button></div>
+ <input id="name" maxlength="16" autocomplete="nickname" autocapitalize="words" spellcheck="false" placeholder="Your name" aria-label="Your name"><button id="go" disabled>Opening the village</button></form></div>
+<div class="card" id="share" role="dialog" aria-modal="true" aria-labelledby="sh" hidden><div><h2 id="sh">Invite your people</h2><p>Anyone with this link can walk into this village, so only send it to people you know.</p><input id="link" readonly aria-label="Link to this village"><button class="main" id="send">Copy the link</button><button id="close">Back to the village</button></div></div>
+<div class="card" id="stop" role="alertdialog" aria-modal="true" aria-labelledby="st" hidden><div><h2 id="st"></h2><p id="why"></p><button class="main" id="again"></button></div></div>
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js"></script>
+<script src="village.js"></script>
+<script src="play.js"></script>
+</body></html>
