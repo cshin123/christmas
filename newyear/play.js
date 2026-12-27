@@ -131,11 +131,18 @@ function connect() {
     retryT = setTimeout(connect, Math.min(15000, 700 * 2 ** Math.min(tries, 5)) * R(.8, 1.2));
   };
 }
+// Newcomers all arrive at the same place, so step aside to the nearest gap.
+let placed = false;
+function freeSpot(who) {
+  const clear = (x, z) => who.every(p => Math.hypot(p.x - x, p.z - z) > 1.25) && world.solid.every(([a, b, q]) => Math.hypot(a - x, b - z) > q + .5);
+  for (let i = 0; i < 60; i++) { const a = i * 2.4, d = .55 * Math.sqrt(i), x = me.x + Math.cos(a) * d, z = me.z + Math.sin(a) * d; if (clear(x, z)) { me.x = x; me.z = z; return; } }
+}
 function back() { $('stop').hidden = true; state = 'wait'; tries = 0; status(); connect(); }
 function hear(m) {
   if (m.t === 'in') {
     state = 'live'; tries = 0; night.setClock(m.now); [...people.keys()].forEach(leave); m.who.forEach(meet);
     if (m.name !== me.name) { me.name = m.name; me.tag.textContent = m.name; }
+    if (!placed) { placed = true; if (!me.moved) freeSpot(m.who); }
     status(); return;
   }
   if (m.t === 'join') { meet(m.p); status(); if (!m.back) { toast(m.p.name + ' joined'); sounds.join(); } return; }
@@ -250,7 +257,7 @@ function walk(dt) {
   const out = Math.hypot(me.x, me.z); if (out > EDGE) { me.x *= EDGE / out; me.z *= EDGE / out; }
   me.speed = Math.hypot(me.x - x0, me.z - z0) / dt;
   if (goal && me.speed < .5) goal.stuck += dt;
-  if (wx || wz) me.face = null; else if (me.face != null) me.r += turnTo(me.r, me.face) * Math.min(1, dt * 4);
+  if (wx || wz) { me.face = null; me.moved = true; } else if (me.face != null) me.r += turnTo(me.r, me.face) * Math.min(1, dt * 4);
   if (wx || wz) me.r += turnTo(me.r, Math.atan2(wx, wz)) * Math.min(1, dt * 11);
   // the camera drifts round behind you, unless you have just turned it yourself
   turned += dt; if (turned > 1.2 && me.speed > 1) { const a = turnTo(yaw, me.r + Math.PI); yaw += Math.sin(a) * (1 - Math.max(0, -Math.cos(a)) ** 2) * dt * 1.15; }
