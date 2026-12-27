@@ -20,7 +20,7 @@ addEventListener('hashchange', () => { if (/^[A-Za-z0-9]{12,40}$/.test(location.
 const key = store(sessionStorage, 'ny-key') || code(24);
 store(sessionStorage, 'ny-key', key);
 
-/* ---------- sound: made on the spot, so there is nothing to download ---------- */
+/* ---------- sound: the small ones are made on the spot ---------- */
 let ac, out, noise, quiet = store(localStorage, 'ny-quiet') === '1';
 function sound() {
   if (!ac) {
@@ -70,7 +70,60 @@ const music = {
     if (player && Math.abs(ac.currentTime - player.zero - at) < .25) return;
     this.stop(); player = ac.createBufferSource(); player.buffer = tape; player.vol = ac.createGain(); player.vol.gain.value = 1.1; player.connect(player.vol).connect(out); player.start(0, at); player.zero = ac.currentTime - at;
   },
+  under(on) { if (player) player.vol.gain.setTargetAtTime(on ? .34 : 1.1, ac.currentTime, on ? .12 : .4); }, // softer while somebody is speaking
   stop() { if (!player) return; const p = player; player = null; p.vol.gain.setTargetAtTime(0, ac.currentTime, .15); p.stop(ac.currentTime + 1); },
+};
+
+// The voices of the speech. Each recording is measured as it loads, so that the mouths move with it.
+const voices = new Map(); let speaker = null;
+const voice = {
+  ready() {
+    if (ac) for (const { clip } of SPEECH) if (clip && !voices.has(clip)) {
+      voices.set(clip, null);
+      fetch(clip).then(r => { if (!r.ok) throw Error(clip + ' ' + r.status); return r.arrayBuffer(); }).then(b => ac.decodeAudioData(b)).then(tape => {
+        const d = tape.getChannelData(0), n = tape.sampleRate / 25 | 0, loud = []; for (let i = 0; i < d.length; i += n) { let q = 0; for (let j = i; j < Math.min(d.length, i + n); j += 4) q += d[j] * d[j]; loud.push(Math.sqrt(q / n * 4)); }
+        voices.set(clip, { tape, loud });
+      }).catch(e => { console.error(e); setTimeout(() => voices.delete(clip), 5000); });
+    }
+  },
+  // s: seconds since midnight. Returns whether the mouth is open now, or undefined when there is no recording to follow.
+  step(line, s, year) {
+    const v = line?.clip && (!line.year || line.year === year) && ac?.state === 'running' ? voices.get(line.clip) : null, at = v ? s + line.at - .12 : 0;
+    if (speaker && (!v || speaker.line !== line || Math.abs(ac.currentTime - speaker.zero - at) > .3)) this.stop();
+    if (!v || at < 0 || at > v.tape.duration) { music.under(false); return v ? false : undefined; }
+    if (!speaker) { const q = ac.createBufferSource(), g = ac.createGain(); g.gain.value = 1.25; q.buffer = v.tape; q.connect(g).connect(out); q.start(0, at); speaker = { q, g, line, zero: ac.currentTime - at }; }
+    music.under(true); return v.loud[at * 25 | 0] > .07;
+  },
+  stop() { if (!speaker) return; speaker.g.gain.setTargetAtTime(0, ac.currentTime, .04); speaker.q.stop(ac.currentTime + .3); speaker = null; },
+};
+
+// The village itself: carols from the square, a little wind, bells far away, and footsteps in the snow.
+const CAROLS = ['deck-the-halls', 'silent-night', 'jingle-bells', 'we-wish-you'];
+const around = {
+  turn: Math.random() * 4 | 0, wait: 1.5, bells: 9, song: null, bus: null,
+  begin() {
+    if (this.bus || !ac) return; const g = this.bus = ac.createGain(), f = this.air = ac.createBiquadFilter(); g.gain.value = 0; f.type = 'lowpass'; f.frequency.value = 9000; f.connect(g).connect(out);
+    const w = ac.createBufferSource(), wf = ac.createBiquadFilter(), slow = ac.createOscillator(), deep = ac.createGain(); this.wind = ac.createGain(); this.wind.gain.value = 0;
+    w.buffer = noise; w.loop = true; w.playbackRate.value = .5; wf.type = 'bandpass'; wf.frequency.value = 420; wf.Q.value = .8; slow.frequency.value = .07; deep.gain.value = 190; slow.connect(deep).connect(wf.frequency); w.connect(wf).connect(this.wind).connect(out); w.start(); slow.start();
+  },
+  // far: how far you are from the tree. off: the midnight show has its own music.
+  step(dt, far, off) {
+    if (ac?.state !== 'running') return; this.begin(); const t = ac.currentTime;
+    this.bus.gain.setTargetAtTime(off ? 0 : .62 / (1 + (far / 13) ** 2) + .12, t, off ? .5 : .3); this.air.frequency.setTargetAtTime(Math.max(1100, 9000 - far * 330), t, .3); this.wind.gain.setTargetAtTime(off ? 0 : .06 + Math.min(.08, far * .002), t, .8);
+    if (off) { if (this.song?.q) { this.song.q.stop(t + 2.5); this.song = null; } this.wait = 2; return; }
+    if ((this.bells -= dt) < 0) { this.bells = 16 + Math.random() * 22; const v = .012 + Math.random() * .012; for (let i = 0; i < 9; i++) for (const m of [96, 103, 108]) tone(m + Math.random() * .4, i * .21 + (i % 2) * .03, .16, v * Math.sin((i + 1) / 10 * Math.PI), 'triangle'); }
+    if (this.song || (this.wait -= dt) > 0) return;
+    const song = this.song = {}, name = CAROLS[this.turn++ % CAROLS.length], over = wait => { if (this.song === song) { this.song = null; this.wait = wait; } };
+    fetch(`../music/${name}.mp3`).then(r => { if (!r.ok) throw Error(name + ' ' + r.status); return r.arrayBuffer(); }).then(b => ac.decodeAudioData(b)).then(b => { if (this.song !== song) return; const q = song.q = ac.createBufferSource(); q.buffer = b; q.connect(this.air); q.onended = () => over(5); q.start(); }).catch(e => { console.error(e); over(15); });
+  },
+  // p: somebody walking. near: 1 for you, less for people further away.
+  walk(p, dt, ice, near) {
+    if (!(p.speed > .5) || near <= 0) { p.pace = .45; return; }
+    p.pace = (p.pace ?? 0) + p.speed * dt; if (p.pace < (ice ? 1.9 : 1)) return; p.pace = 0; p.foot = !p.foot;
+    const v = near * (.8 + Math.random() * .4), f = (p.foot ? 1 : .86) * (.92 + Math.random() * .16);
+    if (ice) return hiss(0, .42, .16 * v, 'bandpass', 2600 * f, 5200 * f);
+    hiss(0, .075, 1.3 * v, 'bandpass', 1500 * f, 700 * f); hiss(.045, .12, .9 * v, 'bandpass', 2300 * f, 900 * f); hiss(0, .09, 1.1 * v, 'lowpass', 260 * f, 90);
+  },
 };
 
 /* ---------- the village ---------- */
@@ -179,6 +232,9 @@ setInterval(() => {
   if (performance.now() - heard > 50000) { const s = ws; ws.onclose({}); s.onclose = null; s.close(); return; }
   say('ping');
 }, 20000);
+// a phone can pause the sound, for a call or a locked screen, so it is woken again at the next touch
+for (const what of ['pointerup', 'keydown']) addEventListener(what, () => { if (inside && ac && ac.state !== 'running') sound(); }, true);
+document.addEventListener('visibilitychange', () => { if (ac && inside) document.hidden ? ac.suspend().catch(() => {}) : sound(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) return stay(); stay(); if (state === 'wait' && inside && !ws) connect(); else say('ping'); });
 addEventListener('online', () => { if (state === 'wait' && inside && !ws) connect(); });
 addEventListener('pagehide', () => { if (ws) { const s = ws; ws = null; s.close(1000); } });
@@ -201,7 +257,6 @@ let spoken = null;
 function caption(line, year) {
   if (line === spoken) return; spoken = line; $('say').className = line ? 'on' : ''; if (!line) return;
   $('say').children[0].textContent = CAST[line.who]; $('say').children[1].textContent = line.say.replace('{year}', year);
-  if (line.clip && inside && !quiet) new Audio(line.clip).play().catch(() => {});
 }
 
 /* ---------- coming in ---------- */
@@ -330,14 +385,20 @@ function tag(p, x, z) {
 }
 
 /* ---------- each frame ---------- */
-let now = 0, last = performance.now();
+let now = 0, last = performance.now(), mouth;
 setLook(me.look); me.y = world.ground(me.x, me.z);
 function tick(dt, raw) {
   now += dt;
   if (inside) { walk(dt); report(); }
   stand(me, me.x, me.z, inside ? me.r : me.r + Math.sin(now * .5) * .18, dt);
   for (const p of people.values()) { follow(p, dt); stand(p, p.sx, p.sz, p.sr, dt); }
-  const n = inside ? night.step() : { s: null, text: '' }, on = inside && filming(); sky.step(now, dt, n.s); caption(stage.step(now, dt, n.s).line, n.year);
+  const n = inside ? night.step() : { s: null, text: '' }, on = inside && filming(); sky.step(now, dt, n.s);
+  if (inside && (n.s !== null && n.s > -240 || practice)) voice.ready();
+  const line = stage.step(now, dt, n.s, mouth).line; caption(line, n.year); mouth = inside ? voice.step(line, n.s, n.year) : undefined;
+  if (inside) {
+    around.step(dt, Math.hypot(me.x, me.z), night.running); const hush = on ? 0 : 1; around.walk(me, dt, world.onIce(me.x, me.z), hush);
+    for (const p of people.values()) around.walk(p, dt, world.onIce(p.sx, p.sz), hush * clamp(.7 - Math.hypot(p.sx - me.x, p.sz - me.z) / 14, 0, .7));
+  }
   if (inside) {
     if (!night.running) strolling = false;
     const text = night.filming && strolling ? 'Watch the show' : n.text; $('clock').hidden = !text; if ($('clock').textContent !== text) $('clock').textContent = text; watch = Math.max(watch - dt, n.watch ? .5 : 0);
@@ -350,6 +411,6 @@ function tick(dt, raw) {
   world.draw(now, dt, raw, me);
 }
 (function frame(t) { requestAnimationFrame(frame); const raw = ((t ?? last) - last) / 1000; if (raw < .0095) return; last = t; if (!document.hidden) tick(Math.min(raw, .05), raw); })();
-if (local) window.village = { night, sky, stage, world, music, begin, stroll, me, people, tick, status: () => state, drop: () => ws?.close(), turn: (a, b) => { yaw = a; pitch = b ?? pitch; turned = -99; swing = 0; camera.d = undefined; } };
+if (local) window.village = { night, sky, stage, world, music, voice, around, audio: () => ({ ac, out, speaker }), begin, stroll, me, people, tick, status: () => state, drop: () => ws?.close(), turn: (a, b) => { yaw = a; pitch = b ?? pitch; turned = -99; swing = 0; camera.d = undefined; } };
 }
 }

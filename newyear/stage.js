@@ -36,7 +36,8 @@ function load() {
 
 let line = null, entered = false, hits = [], done = false;
 const speaking = s => SPEECH.find(l => -l.at <= s && s < -l.at + l.len) || null;
-function step(t, dt, s) {
+// mouth: whether the person speaking has their mouth open, when there is a recording to follow
+function step(t, dt, s, mouth) {
   const on = s !== null && s > RISE - 1 && s < OFF; stage.visible = on; if (s !== null && s > -200) load();
   if (!on) { if (!done) { done = true; world.strings[5].visible = true; for (const o of [pool, dots, lift, ...spots]) o.visible = false; if (solid.stage) solid.stage[2] = 0; entered = false; hits = []; } return { line: null }; }
   done = false; world.strings[5].visible = false; // this string of lights would hang in front of their faces
@@ -45,11 +46,11 @@ function step(t, dt, s) {
   if (!solid.stage) solid.push(solid.stage = [0, Z, 0]); solid.stage[2] = 2.5 * up;
   stage.lit.material.color.setScalar((.8 + .35 * Math.sin(t * 9) * (s > ENTER && s < -28 ? 1 : .2)) * Math.min(3.2, gain));
   line = speaking(s);
-  for (const k of ['santa', 'mrs']) if (who[k]) { const talk = line?.who === k, look = line ? (line.who === 'host' ? 1 : talk ? 0 : .8) : 0; who[k].act(t, dt, { talk, look: (k === 'santa' ? 1 : -1) * look * .5, up: s > -29 && s < 40, cheer: s > 0 && s < 30, clap: s > ENTER && s < ENTER + 3, point: k === 'santa' && s > ENTER - 2.2 && s < ENTER + .8 }); who[k].tint(Math.min(3, gain) * (s < 0 ? .95 : .85)); }
+  for (const k of ['santa', 'mrs']) if (who[k]) { const talk = line?.who === k, look = line ? (line.who === 'host' ? 1 : talk ? 0 : .8) : 0; who[k].act(t, dt, { talk, open: talk ? mouth : undefined, look: (k === 'santa' ? 1 : -1) * look * .5, up: s > -29 && s < 40, cheer: s > 0 && s < 30, clap: s > ENTER && s < ENTER + 3, point: k === 'santa' && s > ENTER - 2.2 && s < ENTER + .8 }); who[k].tint(Math.min(3, gain) * (s < 0 ? .95 : .85)); }
   // the host shoots up out of the floor with a spin
   const h = who.host, e = s - ENTER; lift.visible = e > 0 && !!h; if (e > 0 && !entered) { entered = true; if (e < 1) entrance(); }
   while (hits.length && s >= hits[0][0]) hits.shift()[1]();
-  if (h) { const k = spring(clamp(e / 2.2)); lift.position.set(0, FLOOR - 3.4 + k * 3.85 * up, .35); h.act(t, dt, { talk: line?.who === 'host', spin: (1 - ease(0, 1.5, e)) * TAU * 2, toast: s > -32.5 && s < -26 || s > 0 && s < 12, up: s > -28.5 && s < 40, cheer: s > 0, bow: ease(1.5, 1.8, e) * (1 - ease(2, 2.4, e)) }); h.tint(Math.min(3, gain) * .86);
+  if (h) { const k = spring(clamp(e / 2.2)); lift.position.set(0, FLOOR - 3.4 + k * 3.85 * up, .35); h.act(t, dt, { talk: line?.who === 'host', open: line?.who === 'host' ? mouth : undefined, spin: (1 - ease(0, 1.5, e)) * TAU * 2, toast: s > -32.5 && s < -26 || s > 0 && s < 12, up: s > -28.5 && s < 40, cheer: s > 0, bow: ease(1.5, 1.8, e) * (1 - ease(2, 2.4, e)) }); h.tint(Math.min(3, gain) * .86);
     glints.forEach(g => { const c = Math.floor(t * 1.9 + g.seed), u = (t * 1.9 + g.seed) % 1, q = n => { const x = Math.sin(c * 12.9 + g.seed * 78.2 + n * 37.7) * 43758.5; return x - Math.floor(x); }; g.visible = !calm; const hat = q(3) < .45; g.position.set((q(0) - .5) * (hat ? .5 : .55), hat ? 1.72 + q(1) * .42 : .45 + q(1) * .55, .32); g.scale.setScalar(Math.sin(u * Math.PI) ** 3 * (.14 + q(2) * .3)); g.material.color.setScalar(Math.min(3, gain) * 1.3); }); }
   // spots sweep about, then snap to whoever has the floor
   const hush = s < 0 ? ease(RISE + 1, RISE + 3, s) * (1 - ease(-27, -22, s)) : 0; coneM.uniforms.on.value = hush * gain * .2; pool.visible = hush > .01; pool.material.opacity = hush * .22; pool.material.color.set('#ffcf80').multiplyScalar(gain * .7);
