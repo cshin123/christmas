@@ -139,24 +139,25 @@ function toast(text, ms = 3200) { $('toast').textContent = text; $('toast').clas
 if (world) world.ready.then(start, () => halt('The elves got lost in the snow', 'Part of the village didn\'t load. Check your signal and try again.', 'Try again', () => location.reload()));
 
 function start() {
-const { T, sc, cam, sp } = world, LOOKS = ['Holly', 'Berry', 'Pip', 'Tinsel'], LASTS = { wave: 2.4, dance: 4, heart: 2, firework: 1.6 };
+const { T, sc, cam, sp } = world, LOOKS = ['Holly', 'Berry', 'Pip', 'Tinsel'], LASTS = { wave: 2.4, dance: 4, heart: 2, firework: 1.6 }, MOVES = { ...LASTS, throw: .55, oof: .9, cheer: 1.8 };
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), turnTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 const EDGE = 22.5, SPEED = 4.2;
 
 const people = new Map(); // everyone else, by id
 const door = -.02 - Math.random() * .18, far0 = 8.7 + Math.random() * 1.2, me = { x: Math.sin(door) * far0, z: Math.cos(door) * far0, r: door, vx: 0, vz: 0, act: null, look: clamp(+store(localStorage, 'ny-look') || 0, 0, 3), name: store(localStorage, 'ny-name') || '' };
 const sky = makeSpectacle(world), stage = makeStage(world, sky);
+const things = makeThings(world); let games = null; // set up below, once the rest is ready
 let inside = false, watch = 0, yaw = door, pitch = .2, swing = 0, lookUp = 0;
 
 const label = (name, mine) => { const b = document.createElement('b'); b.textContent = name; if (mine) b.className = 'me'; $('names').append(b); return b; };
-function setLook(n) { me.look = (n + 4) % 4; if (me.elf) sc.remove(me.elf); me.elf = world.makeElf(me.look); $('which').textContent = LOOKS[me.look]; me.act = ['wave', now]; store(localStorage, 'ny-look', me.look); }
+function setLook(n) { me.look = (n + 4) % 4; if (me.elf) sc.remove(me.elf); me.elf = world.makeElf(me.look); if (me.wear) things.dress(me); $('which').textContent = LOOKS[me.look]; me.act = ['wave', now]; store(localStorage, 'ny-look', me.look); }
 
 /* ---------- everyone else ---------- */
 function meet(p) {
   leave(p.id);
   people.set(p.id, { ...p, elf: world.makeElf(p.look), tag: label(p.name), trail: [{ t: performance.now(), x: p.x, z: p.z, r: p.r }], sx: p.x, sz: p.z, sr: p.r, speed: 0, act: null });
 }
-function leave(id) { const p = people.get(id); if (!p) return; sc.remove(p.elf); p.tag.remove(); people.delete(id); return p; }
+function leave(id) { const p = people.get(id); if (!p) return; things.undress(p); sc.remove(p.elf); p.tag.remove(); people.delete(id); return p; }
 function perform(p, what, n) {
   p.act = [what, now];
   const x = p.sx ?? p.x, z = p.sz ?? p.z;
@@ -210,12 +211,13 @@ function hear(m) {
     state = 'live'; tries = 0; night.setClock(m.now); [...people.keys()].forEach(leave); m.who.forEach(meet);
     if (m.name !== me.name) { me.name = m.name; me.tag.textContent = m.name; }
     if (!placed) { placed = true; if (!me.moved) freeSpot(m.who); }
-    status(); return;
+    status(); games.reshare(); return;
   }
-  if (m.t === 'join') { meet(m.p); status(); if (people.size % 5 === 4) world.fresh(); if (!m.back && !filming()) { toast(m.p.name + ' joined'); sounds.join(); } return; }
+  if (m.t === 'join') { meet(m.p); games.reshare(); status(); if (people.size % 5 === 4) world.fresh(); if (!m.back && !filming()) { toast(m.p.name + ' joined'); sounds.join(); } return; }
   if (m.t === 'left') { const p = leave(m.id); status(); if (p && !filming()) toast(p.name + ' left'); return; }
   const p = people.get(m[1]); if (!p) return;
   if (m[0] === 'm') { p.trail.push({ t: performance.now(), x: m[2], z: m[3], r: m[4] }); if (p.trail.length > 12) p.trail.shift(); }
+  if (m[0] === 'e' && m[2] === 'wave' && m[3] >= 4096) return games.hear(p, m[3]);
   if (m[0] === 'e' && LASTS[m[2]]) perform(p, m[2], m[3]);
 }
 const say = m => { if (state === 'live' && ws?.readyState === 1) ws.send(typeof m === 'string' ? m : JSON.stringify(m)); };
@@ -259,6 +261,9 @@ function caption(line, year) {
   $('say').children[0].textContent = CAST[line.who]; $('say').children[1].textContent = line.say.replace('{year}', year);
 }
 
+/* ---------- things to do: games.js ---------- */
+games = makeGames({ world, things, me, people, tell: n => say(['e', 'wave', n]), toast, tone, hiss, act: what => { me.act = [what, now]; }, busy: () => night.running, inside: () => inside, turn: a => { yaw = a; pitch = .2; turned = 0; }, $, store });
+
 /* ---------- coming in ---------- */
 $('sub').textContent = invited ? 'Someone is saving you a spot. Pick your elf and come in.' : 'Pick your elf and come in';
 $('name').value = me.name;
@@ -287,12 +292,14 @@ $('send').onclick = async () => {
 
 /* ---------- controls ---------- */
 const keys = new Set(), stick = { id: null, x: 0, y: 0 }; let drag = null, goal = null, turned = 9;
-const typing = () => !inside || !$('share').hidden || !$('stop').hidden || !$('early').hidden;
+const typing = () => !inside || !$('share').hidden || !$('stop').hidden || !$('early').hidden || games.shopping();
 addEventListener('keydown', e => {
-  if (e.key === 'Escape') { if (!$('early').hidden) return $('later').onclick(); if (!$('share').hidden) return $('close').onclick(); return stroll(); }
+  if (e.key === 'Escape') { if (games.shopping()) return games.shop.close(); if (!$('early').hidden) return $('later').onclick(); if (!$('share').hidden) return $('close').onclick(); return stroll(); }
   if (typing() || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase();
   if (/^arrow|^[wasd]$/.test(k)) { stroll(); keys.add(k); goal = null; e.preventDefault(); }
+  if (k === 'f' && !e.repeat) games.throwBall();
+  if (k === 'e' && !e.repeat) games.doNear();
   if (/^[1-4]$/.test(k) && !e.repeat) act(['wave', 'dance', 'heart', 'firework'][k - 1]);
 });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase())); addEventListener('blur', () => keys.clear());
@@ -301,6 +308,7 @@ function push(e) { const [x, y, q] = stickAt(e), d = Math.hypot(x, y), k = Math.
 const el = $('view'), ray = new T.Raycaster(), flat = new T.Plane(new T.Vector3(0, 1, 0), -.2), spot = new T.Vector3();
 el.onpointerdown = e => {
   if (!inside || filming()) return;
+  if (games.shopping()) return games.shop.close();
   el.setPointerCapture?.(e.pointerId); $('list').hidden = true;
   const [x, y, q] = stickAt(e);
   if (stick.id === null && Math.hypot(x, y) < q * 1.5) { stick.id = e.pointerId; goal = null; return push(e); }
@@ -323,13 +331,14 @@ const lift = tap => e => {
 el.onpointerup = lift(true); el.onpointercancel = lift(false);
 function act(what) {
   if (me.act && now - me.act[1] < (what === 'firework' ? .45 : .3)) return;
-  const n = Math.random() * 65536 | 0; goal = null; perform(me, what, n); say(['e', what, n]);
+  const n = what === 'firework' ? Math.random() * 65536 | 0 : 0; goal = null; perform(me, what, n); say(['e', what, n]);
 }
-document.querySelectorAll('#acts button').forEach(b => b.onclick = () => { act(b.dataset.e); el.focus({ preventScroll: true }); });
+document.querySelectorAll('#acts [data-e]').forEach(b => b.onclick = () => { act(b.dataset.e); el.focus({ preventScroll: true }); });
 
 /* ---------- moving ---------- */
 function walk(dt) {
   let fx = (keys.has('arrowright') || keys.has('d')) - (keys.has('arrowleft') || keys.has('a')) + stick.x, fy = (keys.has('arrowdown') || keys.has('s')) - (keys.has('arrowup') || keys.has('w')) + stick.y;
+  if (games.frozen()) { fx = fy = 0; goal = null; }
   const m = Math.hypot(fx, fy); if (m > 1) { fx /= m; fy /= m; }
   let wx = fx * Math.cos(yaw) + fy * Math.sin(yaw), wz = -fx * Math.sin(yaw) + fy * Math.cos(yaw);
   if (goal) { const dx = goal.x - me.x, dz = goal.z - me.z, d = Math.hypot(dx, dz); if (d < .25 || goal.stuck > .5) goal = null; else { wx = dx / d * Math.min(1, d); wz = dz / d * Math.min(1, d); } }
@@ -353,8 +362,8 @@ function follow(p, dt) {
   if (Math.hypot(x - p.sx, z - p.sz) > 6) { p.sx = x; p.sz = z; } else { p.sx += (x - p.sx) * soft; p.sz += (z - p.sz) * soft; }
   p.sr += turnTo(p.sr, a.r + turnTo(a.r, b.r) * k) * soft; const s = Math.min(8, Math.hypot(p.sx - x0, p.sz - z0) / dt); p.speed += ((s > .15 ? s : 0) - p.speed) * Math.min(1, dt * 12);
 }
-const doing = p => { if (!p.act) return null; const u = now - p.act[1]; if (u > LASTS[p.act[0]]) return p.act = null; return [p.act[0], u]; };
-function stand(p, x, z, r, dt) { const e = p.elf; e.pose(now, dt, p.speed || 0, world.onIce(x, z), doing(p)); p.y = (p.y ?? world.ground(x, z)) + (world.ground(x, z) - (p.y ?? 0)) * Math.min(1, dt * 14); e.position.set(x, p.y + e.hop, z); e.rotation.y = r + e.turn; }
+const doing = p => { if (!p.act) return null; const u = now - p.act[1]; if (u > MOVES[p.act[0]]) return p.act = null; return [p.act[0], u]; };
+function stand(p, x, z, r, dt) { const e = p.elf; e.pose(now, dt, p.speed || 0, world.onIce(x, z), doing(p)); p.y = (p.y ?? world.ground(x, z)) + (world.ground(x, z) - (p.y ?? 0)) * Math.min(1, dt * 14); e.position.set(x, p.y + e.hop, z); e.rotation.y = r + e.turn; things.step(p, x, z, r, now, dt, camera.film > .5 || inside && Math.hypot(x - me.x, z - me.z) > 16); }
 
 /* ---------- camera and name tags ---------- */
 const eye = new T.Vector3(), aim = new T.Vector3(), v = new T.Vector3();
@@ -373,6 +382,9 @@ function camera(dt) {
   const still = watch > 0 && me.speed < 1 && turned > 1.2 && !drag; camera.sky = (camera.sky ?? 0) + ((still ? 1 : 0) - (camera.sky ?? 0)) * Math.min(1, dt * 1.8);
   if (still) yaw += turnTo(yaw, Math.atan2(me.x, me.z)) * Math.min(1, dt * 1.6);
   if (camera.sky > .001) { const k = camera.sky * camera.sky * (3 - 2 * camera.sky); aim.lerp(v.set(0, Math.max(9, world.mood.ballY * .8), 0), k); eye.y -= k * (eye.y - Math.max(me.y + 1.1, world.ground(eye.x, eye.z) + .6)); }
+  // in a shop, stand in front of your elf and leave room for the shelf
+  camera.shop = clamp((camera.shop ?? 0) + (games.shopping() ? dt / .5 : -dt / .5), 0, 1);
+  if (camera.shop > 0) { const k = camera.shop * camera.shop * (3 - 2 * camera.shop), far = tall ? 5.1 : 4.2, side = tall ? 0 : .95; v.set(me.x + sx * far, me.y + 1.35, me.z + cz * far); eye.lerp(v, k); v.set(me.x + cz * side, me.y + (tall ? -.1 : .95), me.z - sx * side); aim.lerp(v, k); }
   // the film of the show, easing in from wherever you were standing and back again
   camera.film = clamp((camera.film ?? 0) + (filming() ? dt / 1.8 : -dt / 2.2), 0, 1);
   if (camera.film > 0) { const k = camera.film * camera.film * (3 - 2 * camera.film); if (night.running) night.shot(cam, camera.eye ??= new T.Vector3(), camera.aim ??= new T.Vector3()); if (camera.eye) { eye.lerp(camera.eye, k); aim.lerp(camera.aim, k); } eye.y = Math.max(eye.y, world.ground(eye.x, eye.z) + .5); }
@@ -402,15 +414,16 @@ function tick(dt, raw) {
   if (inside) {
     if (!night.running) strolling = false;
     const text = night.filming && strolling ? 'Watch the show' : n.text; $('clock').hidden = !text; if ($('clock').textContent !== text) $('clock').textContent = text; watch = Math.max(watch - dt, n.watch ? .5 : 0);
-    $('peek').hidden = night.running || !night.free; $('skip').hidden = !night.skippable; if (document.body.classList.toggle('film', on) && !wasOn) world.fresh(); wasOn = on; // the show is heavier, so check again how sharp this phone can draw
+    $('peek').hidden = night.running || !night.free || !$('game').hidden; $('skip').hidden = !night.skippable; if (document.body.classList.toggle('film', on) && !wasOn) world.fresh(); wasOn = on; // the show is heavier, so check again how sharp this phone can draw
   }
-  floatHearts(dt); camera(dt); cam.updateMatrixWorld();
+  if (games.shopping()) { me.r += turnTo(me.r, yaw) * Math.min(1, dt * 9); }
+  floatHearts(dt); games.step(now, dt, camera.film > .5); camera(dt); cam.updateMatrixWorld();
   if (inside) { tag(me, me.x, me.z); for (const p of people.values()) tag(p, p.sx, p.sz); }
   // in the film, nobody stands right in front of the camera
   world.inFilm.value = camera.film > .5 ? 1 : 0; for (const p of [me, ...people.values()]) p.elf.visible = camera.film < .5 || p.elf.position.distanceTo(cam.position) > 3.4; for (const h of world.houses) h.visible = !!h.geometry.index && (camera.film < .5 || Math.hypot(h.position.x - cam.position.x, h.position.z - cam.position.z) > 7); // nothing blocks the film camera
   world.draw(now, dt, raw, me);
 }
 (function frame(t) { requestAnimationFrame(frame); const raw = ((t ?? last) - last) / 1000; if (raw < .0095) return; last = t; if (!document.hidden) tick(Math.min(raw, .05), raw); })();
-if (local) window.village = { night, sky, stage, world, music, voice, around, audio: () => ({ ac, out, speaker }), begin, stroll, me, people, tick, status: () => state, drop: () => ws?.close(), turn: (a, b) => { yaw = a; pitch = b ?? pitch; turned = -99; swing = 0; camera.d = undefined; } };
+if (local) window.village = { night, sky, stage, world, games, things, music, voice, around, audio: () => ({ ac, out, speaker }), begin, stroll, me, people, tick, status: () => state, drop: () => ws?.close(), turn: (a, b) => { yaw = a; pitch = b ?? pitch; turned = -99; swing = 0; camera.d = undefined; } };
 }
 }

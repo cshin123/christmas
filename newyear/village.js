@@ -150,7 +150,7 @@ const O3=[bau('#e8112d'),bau('#ffb52b'),bau('#1f8fe0'),[new T.TubeGeometry(caneC
  [merge([0,1,2].flatMap(i=>[P(box3,'#eaf6ff',[0,0,0],[0,0,i*Math.PI/3],[.045,.62,.045]),...[-1,1].flatMap(s=>[-1,1].map(k=>{const a=i*Math.PI/3,x=k*.055,y=s*.21;return P(box3,'#eaf6ff',[x*Math.cos(a)-y*Math.sin(a),x*Math.sin(a)+y*Math.cos(a),0],[0,0,a-s*k*.8],[.035,.16,.035])}))])),new T.MeshStandardMaterial({vertexColors:true,emissive:'#9fd4ff',emissiveIntensity:.5,roughness:.2})]];
 for(let i=0;i<64;i++){const t=1-Math.sqrt(1-(i+.6)/67),y=Y0+.25+t*TH*.93,a=i*2.4,[g,m]=O3[[0,1,0,3,5,1,4,0,6,2][i%10]],o=mesh(g,m),d=rad(y)+.13;o.position.set(Math.sin(a)*d,y,Math.cos(a)*d);o.rotation.y=a;tree3.add(o)}
 const warm=new T.PointLight('#ffb060',34,16,1.7);warm.position.set(0,3.4,4.4);sc.add(warm);
-const sp=sparks(sc,1400),snowStep=snow3(sc,small?700:1200,17,17);
+const sp=sparks(sc,1400),glints=sparks(sc,700,.17),snowStep=snow3(sc,small?700:1200,17,17);
 
 /* ---------- baked characters: smooth shells with their light and fur already painted in ---------- */
 const baked=[[houseM,houseM.color.clone()],[pineM,pineM.color.clone()]],CK=.30/1.15,TINT=[1.25,1.28,1.42],castAll=[],bring=(name,tint,use,dir='../art/')=>Promise.all([fetch(dir+name+'.bin').then(r=>r.ok?r.arrayBuffer():Promise.reject()),new T.TextureLoader().loadAsync(dir+name+'.webp')]).then(([b,t])=>{t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;const n=new Uint32Array(b,0,1)[0],o=4+n,m=new T.MeshBasicMaterial({map:t,toneMapped:false,color:C().setRGB(...tint)}),G={};baked.push([m,m.color.clone()]);
@@ -170,7 +170,7 @@ cast('gift',TINT,(G,m)=>gifts.forEach(([b,l],i)=>{as(b,G['box'+i],m);as(l,G['lid
 
 /* ---------- an elf that someone plays ---------- */
 function makeElf(look){const{G,m}=elfArt[look],o=new T.Group(),part=(g,x,y)=>{const q=mesh(g,m);q.position.set(x*CK,y*CK,0);o.add(q);return q};
- part(G.body,0,0);const arms=[-1,1].map((s,k)=>part(G['arm'+k],s*.42,2.9)),legs=[-1,1].map((s,k)=>part(G['leg'+k],s*.33,1.55)),head=new T.Group();head.position.y=3.23*CK;const faces=[G.head,G.head1,G.head2].map(g=>{const q=mesh(g,m);head.add(q);return q});o.add(head);
+ part(G.body,0,0);const arms=[-1,1].map((s,k)=>part(G['arm'+k],s*.42,2.9)),legs=[-1,1].map((s,k)=>part(G['leg'+k],s*.33,1.55)),head=new T.Group();head.position.y=3.23*CK;const faces=[G.head,G.head1,G.head2].map(g=>{const q=mesh(g,m);head.add(q);return q});o.add(head);o.parts={head,faces,arms};
  o.scale.setScalar(1.15);o.rotation.order='YXZ';sc.add(o);let step=0,go=0;const seed=R(0,9);
  // s: speed in units a second, ice: skating, act: [name, seconds since it began]
  o.pose=(t,dt,s,ice,act)=>{go+=(Math.min(1,s/3.2)-go)*Math.min(1,dt*10);step+=dt*(ice?4.2:3+s*2.6);const w=Math.sin(step),[a,u]=act||['',0];let arm=.42+Math.sin(t*1.8+seed)*.06,sw=w*.75*go,hop=ice?0:Math.abs(w)*.09*go,lean=ice?.2*go:.1*go,turn=0,roll=(ice?w*.12:w*.04)*go,hx=Math.sin(t*.9+seed)*.05,hy=Math.sin(t*.6+seed)*.3*(1-go),mouth=0,L=[sw,-sw],Z=[-arm,arm];
@@ -178,6 +178,11 @@ function makeElf(look){const{G,m}=elfArt[look],o=new T.Group(),part=(g,x,y)=>{co
   if(a=='wave'){const k=Math.min(1,u*5,(2.4-u)*5);Z[1]=arm+k*(2.15-arm+Math.sin(u*13)*.38);L[1]*=1-k;hy=0;hx=-.08*k;roll-=.05*k;mouth=1}
   if(a=='dance'){const k=Math.min(1,u*4,(4-u)*4),b=u*Math.PI*2*1.05;hop=Math.max(hop,k*Math.abs(Math.sin(b))*.3);turn=u>1.9&&u<2.9?(u-1.9)*TAU:0;Z=[-(arm+k*(1.7+Math.sin(b)*.55)),arm+k*(1.7-Math.sin(b)*.55)];roll+=Math.sin(b)*.16*k;mouth=1}
   if(a=='heart'){const k=Math.min(1,u*5,(2-u)*5);L=[-1.35*k,-1.35*k];Z=[-arm*(1-k)+.12*k,arm*(1-k)-.12*k];hx=-.12*k;mouth=1}
+  if(o.holding&&a!='dance'&&a!='heart'){L[1]=-1.05+sw*.12;Z[1]=.2}
+  if(a=='throw'){const k=u<.16?u/.16:Math.max(0,1-(u-.16)/.34),q=u<.16;L[0]=q?-2.9*k:-2.9+2.3*(1-k);Z[0]=-.25;roll+=q?.14*k:-.12*k;turn=q?-.35*k:-.35*k;mouth=1}
+  if(a=='oof'){const k=Math.min(1,u*8,(.9-u)*3);Z=[-(arm+k*1.3),arm+k*1.3];lean-=.32*k;hx=-.3*k;mouth=1}
+  if(a=='pick'){const k=Math.sin(Math.min(1,u/.45)*Math.PI);lean+=.5*k;L=[-1.1*k,-1.1*k]}
+  if(a=='cheer'){const k=Math.min(1,u*5,(1.8-u)*4);Z=[-(arm+k*2.1+Math.sin(u*14)*.2*k),arm+k*2.1+Math.sin(u*14)*.2*k];L=[0,0];hop=Math.max(hop,k*Math.abs(Math.sin(u*8))*.24);mouth=1}
   if(a=='firework'){const k=Math.min(1,u*5,(1.6-u)*4);Z[1]=arm+k*(2.75-arm);L[1]*=1-k;hx=-.3*k;mouth=1}
   o.hop=hop;o.turn=turn;o.rotation.x=lean;o.rotation.z=roll;head.rotation.set(hx-lean*.6,hy,-roll*.8);arms.forEach((q,k)=>q.rotation.set(L[k],0,Z[k]));legs.forEach((q,k)=>q.rotation.x=(k?1:-1)*(ice?w*.35*go:sw)+(hop>.12?(k?.35:-.35)*hop*2:0));const b=((t*.9+seed)%3.4)<.13?2:mouth?1:0;faces.forEach((f,i)=>f.visible=i==b)};
  return o}
@@ -225,7 +230,7 @@ function draw(t,dt,raw,at){slow(raw);
  sing.forEach((o,i)=>{o.position.y=Math.abs(Math.sin(t*2.2+i*.8))*.05;if(o.heads)o.heads[0].visible=!(o.heads[1].visible=Math.sin(t*4.4+i*.7)>.1);o.rotation.z=Math.sin(t*2.2+i)*.05});
  for(const e of smoke){e.t+=dt*.16;if(e.t>1)e.t-=1;e.position.copy(e.o);e.position.y+=e.t*3.2;e.position.x+=e.t*e.t*1.6;e.scale.setScalar(.5+e.t*2);e.material.opacity=.34*(1-e.t)*Math.min(1,e.t*6)}
  glit.forEach((o,i)=>o.material.opacity=Math.max(0,Math.sin(t*1.7+i*2.1)));
- droneStep(t,dt);const fl=mood.flash;hemi.color.copy(hemi0).lerp(mood.colour,Math.min(1,fl)*.6);hemi.intensity=.46+fl*1.5;for(const[m,c]of baked){m.color.copy(c);if(fl>.01){m.color.r*=1+fl*mood.colour.r*.9;m.color.g*=1+fl*mood.colour.g*.9;m.color.b*=1+fl*mood.colour.b*.9}}ballL.position.set(0,mood.ballY,0);ballL.color.copy(mood.ball);ballL.intensity=mood.ballOn/Math.max(.12,mood.dim);star3.material.emissiveIntensity=.75*mood.tree;sg.material.opacity=.75*mood.tree;sp.step(dt);if(!calm)snowStep(dt,t);
+ droneStep(t,dt);const fl=mood.flash;hemi.color.copy(hemi0).lerp(mood.colour,Math.min(1,fl)*.6);hemi.intensity=.46+fl*1.5;for(const[m,c]of baked){m.color.copy(c);if(fl>.01){m.color.r*=1+fl*mood.colour.r*.9;m.color.g*=1+fl*mood.colour.g*.9;m.color.b*=1+fl*mood.colour.b*.9}}ballL.position.set(0,mood.ballY,0);ballL.color.copy(mood.ball);ballL.intensity=mood.ballOn/Math.max(.12,mood.dim);star3.material.emissiveIntensity=.75*mood.tree;sg.material.opacity=.75*mood.tree;sp.step(dt),glints.step(dt);if(!calm)snowStep(dt,t);
  // the moonlight's shadows follow whoever is watching
  const X=tidy(at.x),Z=tidy(at.z);moonL.target.position.set(X,0,Z);moonL.position.set(X+9,15,Z+11);
  r.toneMappingExposure=1.15*mood.dim;r.shadowMap.autoUpdate=false;if(n++%2==0)r.shadowMap.needsUpdate=true;fm.draw(sc,cam)}
@@ -235,4 +240,8 @@ const ground=(x,z)=>{const d=Math.hypot(x-POND[0],z-POND[1]),k=Math.min(1,Math.m
 const onIce=(x,z)=>Math.hypot(x-POND[0],z-POND[1])<POND[2];
 const ready=Promise.all(castAll.slice(0,4));Promise.allSettled(castAll);
 const fresh=()=>{slow=pace(r,fm)};
-return{T,sc,cam,small,lo,strings,houses,inFilm,scale:()=>fm.lv>1&&fm.main?Math.min(fm.lv,r.getPixelRatio()):r.getPixelRatio(),figure,santa,sp,glow,merge,P,box3,cyl,mood,skyWrite,draw,makeElf,solid,ground,onIce,ready,elfArt,fresh}}
+// a small picture of one thing on its own, for the shops
+function snap(o,n=168){const halo=[];o.traverse(q=>{if(q.isSprite)halo.push([q,q.parent])});halo.forEach(([q])=>q.removeFromParent());const s=new T.Scene(),c=new T.PerspectiveCamera(28,1,.1,50),b=new T.Box3().setFromObject(o,true),m=b.getCenter(V()),k=b.getSize(V()),far=Math.max(k.x*.62,k.y*.56,k.z*.5,.1)/Math.tan(.244)+k.z*.4;halo.forEach(([q,p])=>p.add(q));s.environment=sc.environment;s.add(o,new T.HemisphereLight('#dfe8ff','#8a6a7a',1.6));const l=new T.DirectionalLight('#fff0d8',2.4);l.position.set(2,3,4);s.add(l);c.position.set(m.x+far*.38,m.y+far*.2,m.z+far*.92);c.lookAt(m);
+ const q=r.getPixelRatio(),e=r.toneMappingExposure,sh=r.shadowMap.enabled,al=r.getClearAlpha(),cc=r.getClearColor(C()),w=Math.min(n,el.width,el.height);r.toneMappingExposure=1.1;r.setRenderTarget(null);r.setClearColor('#5472ba',1);r.setViewport(0,0,w/q,w/q);r.setScissor(0,0,w/q,w/q);r.setScissorTest(true);r.clear();r.render(s,c);
+ const d=document.createElement('canvas');d.width=d.height=n;d.getContext('2d').drawImage(el,0,el.height-w,w,w,0,0,n,n);r.setScissorTest(false);r.setViewport(0,0,el.width/q,el.height/q);r.setClearColor(cc,al);r.toneMappingExposure=e;s.remove(o);return d.toDataURL('image/webp',.9)}
+return{T,sc,cam,small,lo,strings,houses,inFilm,scale:()=>fm.lv>1&&fm.main?Math.min(fm.lv,r.getPixelRatio()):r.getPixelRatio(),figure,santa,sp,glow,merge,P,box3,cyl,mood,skyWrite,draw,makeElf,solid,ground,onIce,ready,elfArt,fresh,glints,snap,gifts,stalls,man,bellL,shiny,skin3:{matte,shiny,ball3,cone,tor,mesh,KNIT,CANDY,SNOW,polar}}}
