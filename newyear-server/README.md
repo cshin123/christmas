@@ -6,6 +6,8 @@ Passes small messages (who joined, where they are, waves and fireworks) between 
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/cshin123/christmas/tree/main/newyear-server)
 
+If you import the whole repository in Cloudflare instead, set the project name to `newyear-village` and the deploy command to `npx wrangler deploy -c newyear-server/wrangler.jsonc`.
+
 Then put the address Cloudflare gives you into `newyear/config.js`, with `wss://` in place of `https://`.
 
 ## Try it on a computer

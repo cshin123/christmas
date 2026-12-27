@@ -39,7 +39,8 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:
 #who{display:flex;align-items:center;gap:9px;margin-right:auto}#who i{width:11px;height:11px;border-radius:50%;background:#9aa7d4}#who.live i{background:#5fe08f}#who.wait i{background:var(--gold)}
 #invite{background:var(--gold);color:var(--ink)}#sound{width:46px;padding:0;display:grid;place-items:center}
 #list{position:absolute;left:12px;top:calc(66px + var(--t));min-width:190px;max-width:260px;max-height:50vh;overflow:auto;margin:0;padding:12px 18px;list-style:none;border-radius:20px;background:#0a1640f2}#list li{padding:4px 0;overflow-wrap:anywhere}
-#toast{position:absolute;left:50%;top:calc(72px + var(--t));transform:translateX(-50%);max-width:calc(100% - 32px);padding:9px 18px;border-radius:22px;background:var(--snow);color:#1a2350;text-align:center;opacity:0;transition:opacity .3s;pointer-events:none}#toast.on{opacity:1}
+#toast{position:absolute;left:50%;top:calc(120px + var(--t));transform:translateX(-50%);max-width:calc(100% - 32px);padding:9px 18px;border-radius:22px;background:var(--snow);color:#1a2350;text-align:center;opacity:0;transition:opacity .3s;pointer-events:none}#toast.on{opacity:1}
+#clock{position:absolute;left:50%;top:calc(66px + var(--t));transform:translateX(-50%);min-height:40px;padding:6px 18px;color:#ffe2a0;font-size:18px;white-space:nowrap;font-variant-numeric:tabular-nums}@media(min-width:700px){#clock{top:calc(15px + var(--t))}}
 #stick{position:absolute;left:22px;bottom:calc(30px + var(--b));width:124px;height:124px;border-radius:50%;background:#0a164066;border:2px solid #fff6f166;pointer-events:none}
 #knob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:var(--snow);box-shadow:0 3px 12px #04092088}
 #acts{position:absolute;right:14px;bottom:calc(24px + var(--b));display:grid;grid-template-columns:repeat(2,70px);gap:10px}
@@ -56,6 +57,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:
 <div id="hud" hidden>
  <div id="top"><button id="who" aria-expanded="false"><i></i><span id="count">Connecting</span></button><button id="invite">Invite</button><button id="sound" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path class="s1" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/><path class="s0" d="M16 9.500l5 5M21 9.500l-5 5" hidden/></svg></button></div>
  <ul id="list" hidden></ul>
+ <button id="clock" hidden></button>
  <div id="stick" aria-hidden="true"><div id="knob"></div></div>
  <div id="acts">
   <button data-e="wave"><svg viewBox="0 0 24 24"><path d="M8 12V5.500a1.600 1.600 0 0 1 3.200 0V11m0-1V4.200a1.600 1.600 0 0 1 3.200 0V11m0-4.500a1.600 1.600 0 0 1 3.200 0V14c0 4-2.300 6.500-5.800 6.500-3 0-4.300-1.400-5.600-3.800L4.300 13.300c-.9-1.700 1.300-2.900 2.400-1.500L8 13.500"/></svg>Wave</button>
@@ -73,5 +75,6 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js"></script>
 <script src="village.js"></script>
+<script src="midnight.js"></script>
 <script src="play.js"></script>
 </body></html>

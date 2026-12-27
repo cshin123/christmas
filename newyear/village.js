@@ -185,11 +185,29 @@ function makeElf(look){const{G,m}=elfArt[look],o=new T.Group(),part=(g,x,y)=>{co
 const rockets=[];let glowUp=0;const glowC=C('#fff');
 const dice=n=>()=>(n=(n*16807+11)%2147483647)/2147483647;
 // it flies off the way the elf is facing (r), so it bursts in view and not straight overhead
-function firework(x,z,r,n){const d=dice(n+1);d();rockets.push({x,z,tx:x+Math.sin(r)*7+(d()-.5)*6,tz:z+Math.cos(r)*7+(d()-.5)*6,top:9+d()*3.5,t:0,c:[FW[d()*6|0],FW[d()*6|0]],size:7+d()*4,big:d()>.6})}
+function firework(x,z,r,n,up=0){const d=dice(n+1);d();rockets.push({x,z,tx:x+Math.sin(r)*7+(d()-.5)*6,tz:z+Math.cos(r)*7+(d()-.5)*6,top:9+d()*3.5+up,t:0,c:[FW[d()*6|0],FW[d()*6|0]],size:7+d()*4,big:d()>.6})}
 let onBang=()=>{};
 function rocketStep(dt){for(let i=rockets.length;i--;){const q=rockets[i];q.t+=dt/.95;const k=Math.min(1,q.t),e=1-(1-k)**2,x=q.x+(q.tx-q.x)*e,y=1.6+(q.top-1.6)*e,z=q.z+(q.tz-q.z)*e;if(k<1){sp.emit(x,y,z,3,['#ffd98a','#ffb04a'],.5,.5,1.4);continue}
  const n=calm?70:small?150:220;sp.emit(x,y,z,n,q.c,q.size,2.1,2.4);if(q.big)sp.emit(x,y,z,n/2|0,['#fff',q.c[0]],q.size*.5,1.6,2);glowUp=calm?.4:1;glowC.set(q.c[0]);onBang(q);rockets.splice(i,1)}
  glowUp*=Math.exp(-dt*2.6)}
+
+/* ---------- drones that write in the sky: words are painted on a small canvas and every lit pixel becomes a place for one drone ---------- */
+const ND=small?1000:1300,dg=new T.Group();sc.add(dg);dg.position.y=12.6;const drones=points(ND,.5,()=>[0,-99,0,'#000'],false);drones.material.fog=false;dg.add(drones);dg.visible=false;const dT=new Float32Array(ND*3),dC=new Float32Array(ND*3);let flying=false;
+for(let i=0;i<ND;i++){const a=i*2.4,q=R(3,9);drones.geometry.attributes.position.setXYZ(i,Math.cos(a)*q,-14,Math.sin(a)*q)}
+const word=(...l)=>x=>{const big=Math.max(...l.map(t=>t.length));let f=Math.min(120,480/big*1.7);x.textAlign='center';x.textBaseline='middle';x.font=`${f}px "Berkshire Swash",Georgia,serif`;const w=Math.max(...l.map(t=>x.measureText(t).width));if(w>310){f*=310/w;x.font=`${f}px "Berkshire Swash",Georgia,serif`}l.forEach((t,i)=>{x.fillStyle=['#fff0c4','#ff5262','#5fffa6'][i%3];x.fillText(t,160,80+(i-(l.length-1)/2)*f*1.02)})};
+// skyWrite('Happy','New Year') sends them up, skyWrite() brings them home. Sized to fit the screen from where the viewer stands.
+function skyWrite(...lines){flying=lines.length>0;if(!flying){for(let i=0;i<ND;i++){const a=i*2.4,q=R(3,9);dT.set([Math.cos(a)*q,-14,Math.sin(a)*q],i*3);dC.fill(0,i*3,i*3+3)}return}
+ const e=document.createElement('canvas');e.width=320;e.height=160;const x=e.getContext('2d',{willReadFrequently:true});word(...lines)(x);const d=x.getImageData(0,0,320,160).data,px=[];for(let i=0;i<51200;i++)if(d[i*4+3]>130)px.push(i);if(!px.length)return;
+ dg.visible=true;const far=Math.hypot(cam.position.x,cam.position.z,10),w=Math.min(13.5,far*Math.tan(cam.fov*Math.PI/360)*cam.aspect*1.75),k=w/320,o=[...Array(ND).keys()].sort(()=>Math.random()-.5);
+ o.forEach((n,j)=>{const i=px[(j+Math.random())*px.length/ND|0]??px[0],c=C().setRGB(d[i*4]/255,d[i*4+1]/255,d[i*4+2]/255,T.SRGBColorSpace);dT.set([(i%320-160)*k,(80-(i/320|0))*k,R(-.15,.15)],n*3);dC.set([c.r**1.8*2.4,c.g**1.8*2.4,c.b**1.8*2.4],n*3)})}
+function droneStep(t,dt){if(!dg.visible)return;dg.rotation.y=Math.atan2(cam.position.x,cam.position.z);const p=drones.geometry.attributes.position,c=drones.geometry.attributes.color,pa=p.array,ca=c.array;let lit=0;for(let i=0;i<ND;i++){const k=Math.min(1,dt*(1.5+i%7*.3)),j=i*3;for(let q=0;q<3;q++){pa[j+q]+=(dT[j+q]-pa[j+q])*k;ca[j+q]+=(dC[j+q]*(.85+.3*Math.sin(t*5+i))-ca[j+q])*Math.min(1,dt*2.2)}lit=Math.max(lit,ca[j])}p.needsUpdate=c.needsUpdate=true;if(!flying&&lit<.01)dg.visible=false}
+
+/* ---------- the clock over the tree ---------- */
+const signE=document.createElement('canvas');signE.width=1024;signE.height=320;const signT=new T.CanvasTexture(signE);signT.colorSpace=T.SRGBColorSpace;
+const signS=new T.Sprite(new T.SpriteMaterial({map:signT,transparent:true,depthWrite:false,fog:false,toneMapped:false,color:C().setRGB(1.5,1.4,1.25)}));signS.position.set(0,11.1,0);signS.visible=false;sc.add(signS);let signWas='',signPop=0;
+// sign('10', true) draws one big number; sign('') takes the clock down
+function sign(text,large){const id=text+!!large;if(id===signWas)return;signWas=id;signS.visible=!!text;if(!text)return;const x=signE.getContext('2d');x.clearRect(0,0,1024,320);x.textAlign='center';x.textBaseline='middle';let f=large?300:190;x.font=`${f}px "Berkshire Swash",Georgia,serif`;const w=x.measureText(text).width;if(w>940){f*=940/w;x.font=`${f}px "Berkshire Swash",Georgia,serif`}x.shadowColor='#ff9a2e';x.shadowBlur=34;x.fillStyle='#ffe2a0';x.fillText(text,512,170);x.shadowBlur=0;x.fillStyle='#fff4d6';x.fillText(text,512,170);signT.needsUpdate=true;if(large)signPop=1}
+function signStep(dt){if(!signS.visible)return;signPop*=Math.exp(-dt*5);const far=Math.hypot(cam.position.x,cam.position.z,8),w=Math.min(13,far*Math.tan(cam.fov*Math.PI/360)*cam.aspect*1.9)*(1+signPop*.35);signS.scale.set(w,w*.3125,1)}
 
 /* ---------- each frame ---------- */
 const fm=film(r),slow=pace(r,fm),qa=C(),hemi=moonL.hemi,hemi0=hemi.color.clone();sc.add(moonL.target);let n=0,ta=0;
@@ -203,7 +221,7 @@ function draw(t,dt,raw,at){slow(raw);
  sing.forEach((o,i)=>{o.position.y=Math.abs(Math.sin(t*2.2+i*.8))*.05;if(o.heads)o.heads[0].visible=!(o.heads[1].visible=Math.sin(t*4.4+i*.7)>.1);o.rotation.z=Math.sin(t*2.2+i)*.05});
  for(const e of smoke){e.t+=dt*.16;if(e.t>1)e.t-=1;e.position.copy(e.o);e.position.y+=e.t*3.2;e.position.x+=e.t*e.t*1.6;e.scale.setScalar(.5+e.t*2);e.material.opacity=.34*(1-e.t)*Math.min(1,e.t*6)}
  glit.forEach((o,i)=>o.material.opacity=Math.max(0,Math.sin(t*1.7+i*2.1)));
- rocketStep(dt);hemi.color.copy(hemi0).lerp(glowC,glowUp*.6);hemi.intensity=.46+glowUp*1.1;sp.step(dt);if(!calm)snowStep(dt,t);
+ droneStep(t,dt);signStep(dt);rocketStep(dt);hemi.color.copy(hemi0).lerp(glowC,glowUp*.6);hemi.intensity=.46+glowUp*1.1;sp.step(dt);if(!calm)snowStep(dt,t);
  // the moonlight's shadows follow whoever is watching
  const X=tidy(at.x),Z=tidy(at.z);moonL.target.position.set(X,0,Z);moonL.position.set(X+9,15,Z+11);
  r.toneMappingExposure=1.15;r.shadowMap.autoUpdate=false;if(n++%2==0)r.shadowMap.needsUpdate=true;fm.draw(sc,cam)}
@@ -212,4 +230,4 @@ function draw(t,dt,raw,at){slow(raw);
 const ground=(x,z)=>{const d=Math.hypot(x-POND[0],z-POND[1]),k=Math.min(1,Math.max(0,(3.5-d)/.5)),y=gy(x,z)+.08;return y+(.63-y)*k};
 const onIce=(x,z)=>Math.hypot(x-POND[0],z-POND[1])<POND[2];
 const ready=Promise.all(castAll.slice(0,4));Promise.allSettled(castAll);
-return{T,sc,cam,sp,draw,makeElf,firework,solid,ground,onIce,ready,elfArt,set onBang(f){onBang=f}}}
+return{T,sc,cam,sign,skyWrite,sp,draw,makeElf,firework,solid,ground,onIce,ready,elfArt,set onBang(f){onBang=f}}}

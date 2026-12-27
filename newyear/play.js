@@ -80,7 +80,7 @@ const EDGE = 22.5, SPEED = 4.2;
 
 const people = new Map(); // everyone else, by id
 const door = -.02 - Math.random() * .18, far0 = 8.7 + Math.random() * 1.2, me = { x: Math.sin(door) * far0, z: Math.cos(door) * far0, r: door, vx: 0, vz: 0, act: null, look: clamp(+store(localStorage, 'ny-look') || 0, 0, 3), name: store(localStorage, 'ny-name') || '' };
-let inside = false, yaw = door, pitch = .2, swing = 0, lookUp = 0;
+let inside = false, watch = 0, yaw = door, pitch = .2, swing = 0, lookUp = 0;
 
 const label = (name, mine) => { const b = document.createElement('b'); b.textContent = name; if (mine) b.className = 'me'; $('names').append(b); return b; };
 function setLook(n) { me.look = (n + 4) % 4; if (me.elf) sc.remove(me.elf); me.elf = world.makeElf(me.look); $('which').textContent = LOOKS[me.look]; me.act = ['wave', now]; store(localStorage, 'ny-look', me.look); }
@@ -134,7 +134,7 @@ function connect() {
 function back() { $('stop').hidden = true; state = 'wait'; tries = 0; status(); connect(); }
 function hear(m) {
   if (m.t === 'in') {
-    state = 'live'; tries = 0; [...people.keys()].forEach(leave); m.who.forEach(meet);
+    state = 'live'; tries = 0; night.setClock(m.now); [...people.keys()].forEach(leave); m.who.forEach(meet);
     if (m.name !== me.name) { me.name = m.name; me.tag.textContent = m.name; }
     status(); return;
   }
@@ -165,6 +165,10 @@ addEventListener('pageshow', e => { if (e.persisted && inside && state !== 'off'
 
 let lock; async function stay() { if (inside && !document.hidden && navigator.wakeLock) try { lock = await navigator.wakeLock.request('screen'); } catch { /* the phone said no, for example on low battery */ } }
 
+/* ---------- midnight ---------- */
+const night = makeMidnight({ world, tone, hiss, toast, bang: sounds.bang, names: () => [me.name, ...[...people.values()].map(p => p.name)], practice: new URLSearchParams(location.search).has('practice') });
+$('clock').onclick = () => { lookUp = 0; watch = 4; turned = 9; };
+
 /* ---------- coming in ---------- */
 $('sub').textContent = invited ? 'Someone is saving you a spot. Pick your elf and come in.' : 'Pick your elf and come in';
 $('name').value = me.name;
@@ -174,7 +178,7 @@ $('form').onsubmit = e => {
   e.preventDefault(); if (inside) return;
   const n = $('name').value.replace(/\s+/g, ' ').trim();
   if (!n) { $('name').focus(); return toast('Type your name first, so people know it\'s you'); }
-  $('name').blur(); me.name = n; store(localStorage, 'ny-name', n); inside = true; swing = 1; me.act = null; me.face = door + Math.PI;
+  $('name').blur(); me.name = n; store(localStorage, 'ny-name', n); inside = true; night.enter(); swing = 1; me.act = null; me.face = door + Math.PI;
   me.tag = label(n, true); $('join').hidden = true; $('hud').hidden = false; $('view').focus({ preventScroll: true });
   sound(); sounds.join(); stay(); status(); connect();
   toast(matchMedia('(pointer:coarse)').matches ? 'Slide the circle to walk, or tap where you want to go' : 'Walk with the arrow keys, or click where you want to go', 5200);
@@ -273,7 +277,11 @@ function camera(dt) {
   lookUp = Math.max(0, lookUp - dt); camera.up = (camera.up ?? 0) + ((lookUp > 0 && me.speed < 1 ? 1 : 0) - (camera.up ?? 0)) * Math.min(1, dt * 2.6);
   swing = Math.max(0, swing - dt / 1.6); const s = swing * swing * (3 - 2 * swing), d = camera.d * (1 - s) + 4.5 * s, p = pitch * (1 - s) + .1 * s, up = camera.up;
   eye.set(me.x + sx * Math.cos(p) * d, me.y + 1.35 + Math.sin(p) * d - up * .7, me.z + cz * Math.cos(p) * d); eye.y = Math.max(eye.y, world.ground(eye.x, eye.z) + .5);
-  aim.set(me.x - sx * up * 2, me.y + 1.45 - s * .6 + up * 3.3, me.z - cz * up * 2); cam.position.copy(eye); cam.lookAt(aim);
+  aim.set(me.x - sx * up * 2, me.y + 1.45 - s * .6 + up * 3.3, me.z - cz * up * 2); // for the clock and the midnight show, look over your own head at the sky above the tree
+  const still = watch > 0 && me.speed < 1 && turned > 1.2 && !drag; camera.sky = (camera.sky ?? 0) + ((still ? 1 : 0) - (camera.sky ?? 0)) * Math.min(1, dt * 1.8);
+  if (still) yaw += turnTo(yaw, Math.atan2(me.x, me.z)) * Math.min(1, dt * 1.6);
+  if (camera.sky > .001) { const k = camera.sky * camera.sky * (3 - 2 * camera.sky); aim.lerp(v.set(0, tall ? 8.6 : 9.4, 0), k); eye.y -= k * (eye.y - Math.max(me.y + 1.1, world.ground(eye.x, eye.z) + .6)); }
+  cam.position.copy(eye); cam.lookAt(aim);
 }
 function tag(p, x, z) {
   v.set(x, (p.y || 0) + p.elf.hop + 1.98, z); const far = v.distanceTo(cam.position); v.project(cam); const show = v.z < 1 && far < 32 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
@@ -288,11 +296,12 @@ function tick(dt, raw) {
   if (inside) { walk(dt); report(); }
   stand(me, me.x, me.z, inside ? me.r : me.r + Math.sin(now * .5) * .18, dt);
   for (const p of people.values()) { follow(p, dt); stand(p, p.sx, p.sz, p.sr, dt); }
+  if (inside) { const n = night.step(); $('clock').hidden = !n.text; if ($('clock').textContent !== n.text) $('clock').textContent = n.text; watch = Math.max(watch - dt, n.watch ? .5 : 0); }
   floatHearts(dt); camera(dt); cam.updateMatrixWorld();
   if (inside) { tag(me, me.x, me.z); for (const p of people.values()) tag(p, p.sx, p.sz); }
   world.draw(now, dt, raw, me);
 }
 (function frame(t) { requestAnimationFrame(frame); const raw = ((t ?? last) - last) / 1000; if (raw < .0095) return; last = t; if (!document.hidden) tick(Math.min(raw, .05), raw); })();
-if (local) window.village = { me, people, tick, status: () => state, drop: () => ws?.close(), turn: (a, b) => { yaw = a; pitch = b ?? pitch; turned = -99; swing = 0; camera.d = undefined; } };
+if (local) window.village = { night, me, people, tick, status: () => state, drop: () => ws?.close(), turn: (a, b) => { yaw = a; pitch = b ?? pitch; turned = -99; swing = 0; camera.d = undefined; } };
 }
 }
