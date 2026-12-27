@@ -7,7 +7,7 @@
 <meta property="og:title" content="Come and join me in the New Year's village"><meta property="og:description" content="Pick an elf, then walk, wave and set off fireworks together."><meta property="og:image" content="https://cshin123.github.io/christmas/preview.jpg">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0a1640"><meta name="robots" content="noindex">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Berkshire+Swash&family=Nunito:wght@700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Berkshire+Swash&family=Limelight&family=Nunito:wght@700;800&display=swap">
 <style>
 :root{color-scheme:dark;--night:#0a1640;--snow:#fff6f1;--gold:#ffc94d;--ink:#2a1206;--red:#d3203a;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
@@ -39,17 +39,27 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:
 #who{display:flex;align-items:center;gap:9px;margin-right:auto}#who i{width:11px;height:11px;border-radius:50%;background:#9aa7d4}#who.live i{background:#5fe08f}#who.wait i{background:var(--gold)}
 #invite{background:var(--gold);color:var(--ink)}#sound{width:46px;padding:0;display:grid;place-items:center}
 #list{position:absolute;left:12px;top:calc(66px + var(--t));min-width:190px;max-width:260px;max-height:50vh;overflow:auto;margin:0;padding:12px 18px;list-style:none;border-radius:20px;background:#0a1640f2}#list li{padding:4px 0;overflow-wrap:anywhere}
-#toast{position:absolute;left:50%;top:calc(120px + var(--t));transform:translateX(-50%);max-width:calc(100% - 32px);padding:9px 18px;border-radius:22px;background:var(--snow);color:#1a2350;text-align:center;opacity:0;transition:opacity .3s;pointer-events:none}#toast.on{opacity:1}
+#toast{position:absolute;left:50%;top:calc(168px + var(--t));transform:translateX(-50%);max-width:calc(100% - 32px);padding:9px 18px;border-radius:22px;background:var(--snow);color:#1a2350;text-align:center;opacity:0;transition:opacity .3s;pointer-events:none}#toast.on{opacity:1}
 #clock{position:absolute;left:50%;top:calc(66px + var(--t));transform:translateX(-50%);min-height:40px;padding:6px 18px;color:#ffe2a0;font-size:18px;white-space:nowrap;font-variant-numeric:tabular-nums}@media(min-width:700px){#clock{top:calc(15px + var(--t))}}
 #stick{position:absolute;left:22px;bottom:calc(30px + var(--b));width:124px;height:124px;border-radius:50%;background:#0a164066;border:2px solid #fff6f166;pointer-events:none}
 #knob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:var(--snow);box-shadow:0 3px 12px #04092088}
 #acts{position:absolute;right:14px;bottom:calc(24px + var(--b));display:grid;grid-template-columns:repeat(2,70px);gap:10px}
 #acts button{width:70px;height:70px;border-radius:24px;padding:7px 0 0;display:grid;justify-items:center;align-content:center;gap:2px;font-size:13px}#acts svg{width:28px;height:28px}
 #acts [data-e=firework]{background:var(--red)}
+#peek{position:absolute;left:50%;top:calc(112px + var(--t));transform:translateX(-50%);min-height:44px;padding:8px 18px;white-space:nowrap;color:var(--ink);background:linear-gradient(100deg,#ffb83d,#ffe9b0 50%,#ffb83d)}@media(min-width:700px){#peek{top:calc(62px + var(--t))}}#toast{z-index:3}
+/* the film of the show */
+.bar{position:absolute;left:0;right:0;height:calc(9vh + var(--t));background:#07060c;pointer-events:none;transition:transform .9s cubic-bezier(.3,0,.1,1)}.bar.a{top:0;transform:translateY(-101%)}.bar.b{bottom:0;height:calc(11vh + var(--b));transform:translateY(101%)}.film .bar{transform:none}
+.bar::after{content:"";position:absolute;left:0;right:0;height:5px;border:solid #d9a441;border-width:1px 0}.bar.a::after{bottom:4px}.bar.b::after{top:4px}
+#hud #top,#hud #acts,#hud #stick,#hud #list,#hud #clock,#hud #peek{transition:opacity .4s}.film #hud :is(#top,#acts,#stick,#list,#clock,#peek){opacity:0;pointer-events:none;visibility:hidden}
+#num{position:absolute;left:0;right:0;bottom:calc(12vh + var(--b));text-align:center;font:400 min(46vw,30vh)/1 Limelight,"Berkshire Swash",serif;color:#ffd98c;-webkit-text-stroke:2px #7a4a08;text-shadow:0 0 34px #ffa52cb0,0 6px 0 #6b3f06;pointer-events:none;animation:pop 1s both}#num:empty{display:none}
+@keyframes pop{0%{transform:scale(2.1);opacity:0}16%{transform:scale(1);opacity:1}70%{transform:scale(.97);opacity:1}100%{transform:scale(.8);opacity:0}}@media(prefers-reduced-motion:reduce){#num{animation:none}}
+#cut{position:absolute;right:12px;left:12px;bottom:calc(11vh/2 - 26px + var(--b));display:flex;justify-content:center;gap:10px;opacity:0;visibility:hidden}.film #cut{opacity:1;visibility:visible}#cut button{background:none;color:#e9c987;font-size:15px;min-height:46px}
+#say{position:absolute;left:50%;bottom:calc(11vh + 18px + var(--b));transform:translate(-50%,14px);width:min(calc(100% - 28px),600px);padding:20px 20px 16px;text-align:center;background:#07060ce0;border:1px solid #d9a441;outline:1px solid #d9a44180;outline-offset:-6px;opacity:0;transition:opacity .35s,transform .35s;pointer-events:none}#say.on{opacity:1;transform:translate(-50%,0)}
+#say b{display:block;font:400 22px/1.1 Limelight,"Berkshire Swash",serif;color:#ffcf6a;margin-bottom:6px}#say span{font-size:18px;line-height:1.35;text-wrap:balance;display:block}
 .card{position:absolute;inset:0;display:grid;place-items:center;padding:18px;background:#040920a6}.card>div{width:min(100%,400px);padding:26px 22px;border-radius:28px;background:var(--snow);color:#1a2350;display:grid;gap:14px;text-align:center}.card h2{font-size:32px;color:#a3152c}
 .card input{width:100%;min-height:50px;border:2px solid #b9c6ee;border-radius:14px;background:#fff;padding:8px 12px;font-size:16px;-webkit-user-select:text;user-select:text}
 .card button{background:#1b2f6b}.card .main{background:var(--red);min-height:54px;font-size:18px}
-@media(max-height:480px){#join h1{font-size:32px}#join{padding-top:12px}#acts{grid-template-columns:repeat(4,70px)}#stick{bottom:16px}#pick button{height:46px;min-height:0}}
+@media(max-height:480px){#say{padding:10px 16px 8px;bottom:calc(11vh + 8px)}#say b{font-size:17px;margin-bottom:2px}#say span{font-size:15px}#join h1{font-size:32px}#join{padding-top:12px}#acts{grid-template-columns:repeat(4,70px)}#stick{bottom:16px}#pick button{height:46px;min-height:0}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <canvas id="view" tabindex="0" role="application" aria-label="The village. Use the arrow keys to walk, and keys 1 to 4 to wave, dance, send a heart or launch a firework."></canvas>
@@ -57,7 +67,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:
 <div id="hud" hidden>
  <div id="top"><button id="who" aria-expanded="false"><i></i><span id="count">Connecting</span></button><button id="invite">Invite</button><button id="sound" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path class="s1" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/><path class="s0" d="M16 9.500l5 5M21 9.500l-5 5" hidden/></svg></button></div>
  <ul id="list" hidden></ul>
- <button id="clock" hidden></button>
+ <button id="clock" hidden></button><button id="peek" hidden>See midnight now</button>
  <div id="stick" aria-hidden="true"><div id="knob"></div></div>
  <div id="acts">
   <button data-e="wave"><svg viewBox="0 0 24 24"><path d="M8 12V5.500a1.600 1.600 0 0 1 3.200 0V11m0-1V4.200a1.600 1.600 0 0 1 3.200 0V11m0-4.500a1.600 1.600 0 0 1 3.200 0V14c0 4-2.300 6.500-5.800 6.500-3 0-4.300-1.400-5.600-3.800L4.300 13.300c-.9-1.700 1.300-2.900 2.400-1.500L8 13.500"/></svg>Wave</button>
@@ -66,15 +76,23 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:
   <button data-e="firework"><svg viewBox="0 0 24 24"><path d="M12 8.500V3M12 21v-5.500M8.500 12H3M21 12h-5.500M9.500 9.500 5.700 5.700M18.300 18.300l-3.800-3.800M14.500 9.500l3.800-3.800M5.700 18.300l3.800-3.800"/></svg>Firework</button>
  </div>
 </div>
+<div class="bar a" aria-hidden="true"></div><div class="bar b" aria-hidden="true"></div>
+<div id="num" role="status"></div>
+<div id="say" role="status"><b></b><span></span></div>
+<div id="cut"><button id="skip" hidden>Skip the speech</button><button id="walk">Walk around instead</button></div>
 <div id="toast" role="status"></div>
 <div id="join"><div><h1>New Year's village</h1><p class="sub" id="sub">Pick your elf and come in</p></div>
  <form id="form"><div id="pick"><button type="button" id="prev" aria-label="Previous elf">&#8249;</button><span id="which" aria-live="polite">Loading elves</span><button type="button" id="next" aria-label="Next elf">&#8250;</button></div>
  <input id="name" maxlength="16" autocomplete="nickname" autocapitalize="words" spellcheck="false" placeholder="Your name" aria-label="Your name"><button id="go" disabled>Opening the village</button></form></div>
 <div class="card" id="share" role="dialog" aria-modal="true" aria-labelledby="sh" hidden><div><h2 id="sh">Invite your people</h2><p>Anyone with this link can walk into this village, so only send it to people you know.</p><input id="link" readonly aria-label="Link to this village"><button class="main" id="send">Copy the link</button><button id="close">Back to the village</button></div></div>
+<div class="card" id="early" role="dialog" aria-modal="true" aria-labelledby="ea" hidden><div><h2 id="ea">See midnight now</h2><p>A private preview of the New Year show. Only you will see it, and the real one still comes at midnight. Turn your sound on!</p><button class="main" id="all">Play the whole show</button><button id="drop">Skip to the ball drop</button><button id="later">Not now</button></div></div>
 <div class="card" id="stop" role="alertdialog" aria-modal="true" aria-labelledby="st" hidden><div><h2 id="st"></h2><p id="why"></p><button class="main" id="again"></button></div></div>
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js"></script>
 <script src="village.js"></script>
+<script src="spectacle.js"></script>
+<script src="speech.js"></script>
+<script src="stage.js"></script>
 <script src="midnight.js"></script>
 <script src="play.js"></script>
 </body></html>

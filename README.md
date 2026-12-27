@@ -4,7 +4,7 @@ An interactive 3D Christmas celebration. Open it at https://cshin123.github.io/c
 
 Add a name to the end of the link to put it on the present, for example `https://cshin123.github.io/christmas/#Grandma`.
 
-The live New Year's village is in [`newyear`](newyear), and its small server is in [`newyear-server`](newyear-server). Add `?practice` to its address to see midnight straight away.
+The live New Year's village is in [`newyear`](newyear), and its small server is in [`newyear-server`](newyear-server). Tap "See midnight now" in the village, or add `?practice` to its address, to see the midnight show early. The words of the speech are in [`newyear/speech.js`](newyear/speech.js).
 
 ## Credits
 

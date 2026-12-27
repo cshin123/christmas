@@ -61,6 +61,18 @@ const showSound = () => { $('sound').setAttribute('aria-pressed', !quiet); docum
 $('sound').onclick = () => { quiet = !quiet; store(localStorage, 'ny-quiet', quiet ? '1' : '0'); if (sound()) out.gain.value = quiet ? 0 : .8; showSound(); };
 showSound();
 
+// The band, kept in step with the clock.
+let tape = null, mixing = null, player = null;
+const music = {
+  ready() { if (!ac || mixing) return; mixing = fetch('art/band.mp3').then(r => r.arrayBuffer()).then(b => ac.decodeAudioData(b)).then(b => { tape = b; }).catch(e => { console.error(e); setTimeout(() => { mixing = null; }, 5000); }); },
+  play(s) {
+    const at = s + BAND.LEAD; if (!tape || ac?.state !== 'running' || at < 0 || at > tape.duration - .2) return;
+    if (player && Math.abs(ac.currentTime - player.zero - at) < .25) return;
+    this.stop(); player = ac.createBufferSource(); player.buffer = tape; player.vol = ac.createGain(); player.vol.gain.value = 1.1; player.connect(player.vol).connect(out); player.start(0, at); player.zero = ac.currentTime - at;
+  },
+  stop() { if (!player) return; const p = player; player = null; p.vol.gain.setTargetAtTime(0, ac.currentTime, .15); p.stop(ac.currentTime + 1); },
+};
+
 /* ---------- the village ---------- */
 let world;
 try { world = buildVillage($('view')); } catch (e) { console.error(e); halt('This browser can\'t draw the village', 'Try opening the link in Chrome or Safari.', 'Try again', () => location.reload()); }
@@ -80,6 +92,7 @@ const EDGE = 22.5, SPEED = 4.2;
 
 const people = new Map(); // everyone else, by id
 const door = -.02 - Math.random() * .18, far0 = 8.7 + Math.random() * 1.2, me = { x: Math.sin(door) * far0, z: Math.cos(door) * far0, r: door, vx: 0, vz: 0, act: null, look: clamp(+store(localStorage, 'ny-look') || 0, 0, 3), name: store(localStorage, 'ny-name') || '' };
+const sky = makeSpectacle(world), stage = makeStage(world, sky);
 let inside = false, watch = 0, yaw = door, pitch = .2, swing = 0, lookUp = 0;
 
 const label = (name, mine) => { const b = document.createElement('b'); b.textContent = name; if (mine) b.className = 'me'; $('names').append(b); return b; };
@@ -94,12 +107,13 @@ function leave(id) { const p = people.get(id); if (!p) return; sc.remove(p.elf);
 function perform(p, what, n) {
   p.act = [what, now];
   const x = p.sx ?? p.x, z = p.sz ?? p.z;
-  if (what === 'firework') { world.firework(x, z, p.sr ?? p.r, n); lookUp = 2.6; }
+  if (what === 'firework') { sky.firework(x, z, p.sr ?? p.r, n); lookUp = 2.6; }
   if (what === 'heart') hearts(x, z);
   const near = clamp(1.2 - Math.hypot(x - me.x, z - me.z) / 26, .15, 1);
   if (inside && near > .3) sounds[what]();
 }
-world.onBang = q => { if (inside) { const d = Math.hypot(q.tx - me.x, q.tz - me.z); setTimeout(() => sounds.bang(clamp(1.1 - d / 45, .3, 1)), d * 6); } };
+let bangs = 0;
+sky.onBang = (x, z, size) => { if (!inside || now - bangs < .09) return; bangs = now; const d = Math.hypot(x - me.x, z - me.z); setTimeout(() => sounds.bang(clamp(1.1 - d / 45, .3, 1) * size * (night.running ? .4 : 1)), night.running ? 0 : d * 6); };
 
 const heartArt = (() => { const e = document.createElement('canvas'); e.width = e.height = 64; const x = e.getContext('2d'); x.fillStyle = '#ff4f73'; x.beginPath(); x.moveTo(32, 57); x.bezierCurveTo(-8, 30, 6, 2, 32, 17); x.bezierCurveTo(58, 2, 72, 30, 32, 57); x.fill(); const t = new T.CanvasTexture(e); t.colorSpace = T.SRGBColorSpace; return t; })();
 const floating = [];
@@ -145,8 +159,8 @@ function hear(m) {
     if (!placed) { placed = true; if (!me.moved) freeSpot(m.who); }
     status(); return;
   }
-  if (m.t === 'join') { meet(m.p); status(); if (!m.back) { toast(m.p.name + ' joined'); sounds.join(); } return; }
-  if (m.t === 'left') { const p = leave(m.id); status(); if (p) toast(p.name + ' left'); return; }
+  if (m.t === 'join') { meet(m.p); status(); if (people.size % 5 === 4) world.fresh(); if (!m.back && !filming()) { toast(m.p.name + ' joined'); sounds.join(); } return; }
+  if (m.t === 'left') { const p = leave(m.id); status(); if (p && !filming()) toast(p.name + ' left'); return; }
   const p = people.get(m[1]); if (!p) return;
   if (m[0] === 'm') { p.trail.push({ t: performance.now(), x: m[2], z: m[3], r: m[4] }); if (p.trail.length > 12) p.trail.shift(); }
   if (m[0] === 'e' && LASTS[m[2]]) perform(p, m[2], m[3]);
@@ -173,8 +187,22 @@ addEventListener('pageshow', e => { if (e.persisted && inside && state !== 'off'
 let lock; async function stay() { if (inside && !document.hidden && navigator.wakeLock) try { lock = await navigator.wakeLock.request('screen'); } catch { /* the phone said no, for example on low battery */ } }
 
 /* ---------- midnight ---------- */
-const night = makeMidnight({ world, tone, hiss, toast, bang: sounds.bang, names: () => [me.name, ...[...people.values()].map(p => p.name)], practice: new URLSearchParams(location.search).has('practice') });
-$('clock').onclick = () => { lookUp = 0; watch = 4; turned = 9; };
+function count(n) { const b = $('num'); if (b.textContent === n) return; b.textContent = n; b.style.animation = 'none'; void b.offsetWidth; b.style.animation = ''; }
+const night = makeMidnight({ world, show: sky, music, toast, count, names: () => [me.name, ...[...people.values()].map(p => p.name)] }), practice = new URLSearchParams(location.search).has('practice');
+let wasOn = false, strolling = false; // true when someone would rather walk around than watch the film
+const filming = () => night.filming && !strolling;
+function stroll() { if (!filming()) return; strolling = true; swing = .6; yaw = Math.atan2(me.x, me.z); pitch = .1; turned = 9; toast('Tap "Watch the show" to go back', 3500); }
+function begin(quick) { $('early').hidden = true; if (night.rehearse(quick)) { strolling = false; goal = null; stage.reset(); sound(); world.skyWrite(); } $('view').focus({ preventScroll: true }); }
+$('clock').onclick = $('peek').onclick = () => { if (night.running) { strolling = false; return; } $('early').hidden = false; $('all').focus(); };
+$('all').onclick = () => begin(false); $('drop').onclick = () => begin(true); $('later').onclick = () => { $('early').hidden = true; $('view').focus({ preventScroll: true }); };
+$('early').onclick = e => { if (e.target === $('early')) $('later').onclick(); };
+$('walk').onclick = stroll; $('skip').onclick = () => night.skip();
+let spoken = null;
+function caption(line, year) {
+  if (line === spoken) return; spoken = line; $('say').className = line ? 'on' : ''; if (!line) return;
+  $('say').children[0].textContent = CAST[line.who]; $('say').children[1].textContent = line.say.replace('{year}', year);
+  if (line.clip && inside && !quiet) new Audio(line.clip).play().catch(() => {});
+}
 
 /* ---------- coming in ---------- */
 $('sub').textContent = invited ? 'Someone is saving you a spot. Pick your elf and come in.' : 'Pick your elf and come in';
@@ -185,9 +213,10 @@ $('form').onsubmit = e => {
   e.preventDefault(); if (inside) return;
   const n = $('name').value.replace(/\s+/g, ' ').trim();
   if (!n) { $('name').focus(); return toast('Type your name first, so people know it\'s you'); }
-  $('name').blur(); me.name = n; store(localStorage, 'ny-name', n); inside = true; night.enter(); swing = 1; me.act = null; me.face = door + Math.PI;
+  $('name').blur(); me.name = n; store(localStorage, 'ny-name', n); inside = true; swing = 1; me.act = null; me.face = door + Math.PI;
   me.tag = label(n, true); $('join').hidden = true; $('hud').hidden = false; $('view').focus({ preventScroll: true });
-  sound(); sounds.join(); stay(); status(); connect();
+  sound(); sounds.join(); stay(); status(); connect(); setTimeout(stage.load, 4000);
+  if (practice) return begin(false);
   toast(matchMedia('(pointer:coarse)').matches ? 'Slide the circle to walk, or tap where you want to go' : 'Walk with the arrow keys, or click where you want to go', 5200);
 };
 $('who').onclick = () => { $('list').hidden = !$('list').hidden; $('who').setAttribute('aria-expanded', !$('list').hidden); };
@@ -203,12 +232,12 @@ $('send').onclick = async () => {
 
 /* ---------- controls ---------- */
 const keys = new Set(), stick = { id: null, x: 0, y: 0 }; let drag = null, goal = null, turned = 9;
-const typing = () => !inside || !$('share').hidden || !$('stop').hidden;
+const typing = () => !inside || !$('share').hidden || !$('stop').hidden || !$('early').hidden;
 addEventListener('keydown', e => {
-  if (e.key === 'Escape' && !$('share').hidden) return $('close').onclick();
+  if (e.key === 'Escape') { if (!$('early').hidden) return $('later').onclick(); if (!$('share').hidden) return $('close').onclick(); return stroll(); }
   if (typing() || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase();
-  if (/^arrow|^[wasd]$/.test(k)) { keys.add(k); goal = null; e.preventDefault(); }
+  if (/^arrow|^[wasd]$/.test(k)) { stroll(); keys.add(k); goal = null; e.preventDefault(); }
   if (/^[1-4]$/.test(k) && !e.repeat) act(['wave', 'dance', 'heart', 'firework'][k - 1]);
 });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase())); addEventListener('blur', () => keys.clear());
@@ -216,7 +245,7 @@ const stickAt = e => { const b = $('stick').getBoundingClientRect(); return [(e.
 function push(e) { const [x, y, q] = stickAt(e), d = Math.hypot(x, y), k = Math.min(1, d / (q * .8)) / (d || 1); stick.x = x * k; stick.y = y * k; if (Math.hypot(stick.x, stick.y) < .14) stick.x = stick.y = 0; $('knob').style.transform = `translate(${stick.x * q * .62}px,${stick.y * q * .62}px)`; }
 const el = $('view'), ray = new T.Raycaster(), flat = new T.Plane(new T.Vector3(0, 1, 0), -.2), spot = new T.Vector3();
 el.onpointerdown = e => {
-  if (!inside) return;
+  if (!inside || filming()) return;
   el.setPointerCapture?.(e.pointerId); $('list').hidden = true;
   const [x, y, q] = stickAt(e);
   if (stick.id === null && Math.hypot(x, y) < q * 1.5) { stick.id = e.pointerId; goal = null; return push(e); }
@@ -226,7 +255,7 @@ el.onpointermove = e => {
   if (e.pointerId === stick.id) return push(e);
   if (e.pointerId !== drag?.id) return;
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.far += Math.hypot(dx, dy); drag.x = e.clientX; drag.y = e.clientY;
-  if (drag.far > 8) { yaw -= dx * .0068; pitch = clamp(pitch + dy * .004, .02, .75); turned = 0; }
+  if (drag.far > 8) { yaw -= dx * .0068; pitch = clamp(pitch + dy * .0042, -1, .75); turned = 0; }
 };
 const lift = tap => e => {
   if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; $('knob').style.transform = ''; return; }
@@ -282,15 +311,20 @@ function camera(dt) {
   for (const [x, z, q] of world.solid) { if (q < .5) continue; const dx = x - me.x, dz = z - me.z, along = dx * sx + dz * cz, off = Math.abs(dx * cz - dz * sx), w = q + (q === 2.7 ? .7 : .25); if (along > 0 && off < w) D = Math.min(D, Math.max(1.7, along - Math.sqrt(w * w - off * off))); }
   camera.d = (camera.d ?? want) + (D - (camera.d ?? want)) * Math.min(1, dt * (D < (camera.d ?? want) ? 9 : 2.5));
   lookUp = Math.max(0, lookUp - dt); camera.up = (camera.up ?? 0) + ((lookUp > 0 && me.speed < 1 ? 1 : 0) - (camera.up ?? 0)) * Math.min(1, dt * 2.6);
-  swing = Math.max(0, swing - dt / 1.6); const s = swing * swing * (3 - 2 * swing), d = camera.d * (1 - s) + 4.5 * s, p = pitch * (1 - s) + .1 * s, up = camera.up;
+  swing = Math.max(0, swing - dt / 1.6); const s = swing * swing * (3 - 2 * swing), d = camera.d * (1 - s) + 4.5 * s, p = Math.max(.03, pitch) * (1 - s) + .1 * s, up = camera.up, tilt = Math.max(0, .03 - pitch) * (1 - s);
   eye.set(me.x + sx * Math.cos(p) * d, me.y + 1.35 + Math.sin(p) * d - up * .7, me.z + cz * Math.cos(p) * d); eye.y = Math.max(eye.y, world.ground(eye.x, eye.z) + .5);
   aim.set(me.x - sx * up * 2, me.y + 1.45 - s * .6 + up * 3.3, me.z - cz * up * 2); // for the clock and the midnight show, look over your own head at the sky above the tree
+  if (tilt > 0) { eye.y = Math.max(me.y + 1.35 - tilt * .7, world.ground(eye.x, eye.z) + .5); aim.y = eye.y + Math.tan(Math.min(1.25, tilt * 1.25)) * Math.hypot(eye.x - aim.x, eye.z - aim.z) + .1; } // dragging up looks up, all the way to the top of the sky
   const still = watch > 0 && me.speed < 1 && turned > 1.2 && !drag; camera.sky = (camera.sky ?? 0) + ((still ? 1 : 0) - (camera.sky ?? 0)) * Math.min(1, dt * 1.8);
   if (still) yaw += turnTo(yaw, Math.atan2(me.x, me.z)) * Math.min(1, dt * 1.6);
-  if (camera.sky > .001) { const k = camera.sky * camera.sky * (3 - 2 * camera.sky); aim.lerp(v.set(0, tall ? 8.6 : 9.4, 0), k); eye.y -= k * (eye.y - Math.max(me.y + 1.1, world.ground(eye.x, eye.z) + .6)); }
+  if (camera.sky > .001) { const k = camera.sky * camera.sky * (3 - 2 * camera.sky); aim.lerp(v.set(0, Math.max(9, world.mood.ballY * .8), 0), k); eye.y -= k * (eye.y - Math.max(me.y + 1.1, world.ground(eye.x, eye.z) + .6)); }
+  // the film of the show, easing in from wherever you were standing and back again
+  camera.film = clamp((camera.film ?? 0) + (filming() ? dt / 1.8 : -dt / 2.2), 0, 1);
+  if (camera.film > 0) { const k = camera.film * camera.film * (3 - 2 * camera.film); if (night.running) night.shot(cam, camera.eye ??= new T.Vector3(), camera.aim ??= new T.Vector3()); if (camera.eye) { eye.lerp(camera.eye, k); aim.lerp(camera.aim, k); } eye.y = Math.max(eye.y, world.ground(eye.x, eye.z) + .5); }
   cam.position.copy(eye); cam.lookAt(aim);
 }
 function tag(p, x, z) {
+  if (camera.film > .3) { p.tag.style.display = 'none'; return; }
   v.set(x, (p.y || 0) + p.elf.hop + 1.98, z); const far = v.distanceTo(cam.position); v.project(cam); const show = v.z < 1 && far < 32 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
   p.tag.style.display = show ? '' : 'none'; if (show) p.tag.style.transform = `translate(${(v.x + 1) / 2 * innerWidth}px,${(1 - v.y) / 2 * innerHeight}px) translate(-50%,-100%) scale(${clamp(9 / far, .62, 1).toFixed(3)})`;
 }
@@ -303,12 +337,19 @@ function tick(dt, raw) {
   if (inside) { walk(dt); report(); }
   stand(me, me.x, me.z, inside ? me.r : me.r + Math.sin(now * .5) * .18, dt);
   for (const p of people.values()) { follow(p, dt); stand(p, p.sx, p.sz, p.sr, dt); }
-  if (inside) { const n = night.step(); $('clock').hidden = !n.text; if ($('clock').textContent !== n.text) $('clock').textContent = n.text; watch = Math.max(watch - dt, n.watch ? .5 : 0); }
+  const n = inside ? night.step() : { s: null, text: '' }, on = inside && filming(); sky.step(now, dt, n.s); caption(stage.step(now, dt, n.s).line, n.year);
+  if (inside) {
+    if (!night.running) strolling = false;
+    const text = night.filming && strolling ? 'Watch the show' : n.text; $('clock').hidden = !text; if ($('clock').textContent !== text) $('clock').textContent = text; watch = Math.max(watch - dt, n.watch ? .5 : 0);
+    $('peek').hidden = night.running || !night.free; $('skip').hidden = !night.skippable; if (document.body.classList.toggle('film', on) && !wasOn) world.fresh(); wasOn = on; // the show is heavier, so check again how sharp this phone can draw
+  }
   floatHearts(dt); camera(dt); cam.updateMatrixWorld();
   if (inside) { tag(me, me.x, me.z); for (const p of people.values()) tag(p, p.sx, p.sz); }
+  // in the film, nobody stands right in front of the camera
+  world.inFilm.value = camera.film > .5 ? 1 : 0; for (const p of [me, ...people.values()]) p.elf.visible = camera.film < .5 || p.elf.position.distanceTo(cam.position) > 3.4; for (const h of world.houses) h.visible = !!h.geometry.index && (camera.film < .5 || Math.hypot(h.position.x - cam.position.x, h.position.z - cam.position.z) > 7); // nothing blocks the film camera
   world.draw(now, dt, raw, me);
 }
 (function frame(t) { requestAnimationFrame(frame); const raw = ((t ?? last) - last) / 1000; if (raw < .0095) return; last = t; if (!document.hidden) tick(Math.min(raw, .05), raw); })();
-if (local) window.village = { night, me, people, tick, status: () => state, drop: () => ws?.close(), turn: (a, b) => { yaw = a; pitch = b ?? pitch; turned = -99; swing = 0; camera.d = undefined; } };
+if (local) window.village = { night, sky, stage, world, music, begin, stroll, me, people, tick, status: () => state, drop: () => ws?.close(), turn: (a, b) => { yaw = a; pitch = b ?? pitch; turned = -99; swing = 0; camera.d = undefined; } };
 }
 }
