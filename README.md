@@ -14,4 +14,4 @@ The live New Year's village is in [`newyear`](newyear), and its small server is 
 - Moon map: [NASA Scientific Visualization Studio, CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/) (public domain)
 - Music: arrangements of public domain carols
 
-The voices in the New Year's speech were made with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), a free text-to-speech model (Apache 2.0). Mrs. Claus was made with Pocket TTS, credited above.
+The voices in the New Year's speech were made with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), a free text-to-speech model (Apache 2.0). Mrs. Claus was made with [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS) (Apache 2.0).
